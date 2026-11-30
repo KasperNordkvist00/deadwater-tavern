@@ -1,7 +1,7 @@
 // audio.js: everything you hear. An original tavern waltz, room ambience, sound effects and gibberish voices, all synthesized live.
-const AUD={ctx:null,levels:{music:.5,sfx:.85,amb:.45},muted:false,tension:0};
-try{const s=JSON.parse(localStorage.getItem('dt-audio')||'null');if(s){Object.assign(AUD.levels,s.levels||{});AUD.muted=!!s.muted}}catch(e){}
-function saveAudio(){try{localStorage.setItem('dt-audio',JSON.stringify({levels:AUD.levels,muted:AUD.muted}))}catch(e){}}
+const AUD={ctx:null,levels:{music:.22,sfx:.85,amb:.45},duck:1,muted:false,tension:0};
+try{const s=JSON.parse(localStorage.getItem('dt-audio2')||'null');if(s){Object.assign(AUD.levels,s.levels||{});AUD.muted=!!s.muted}}catch(e){}
+function saveAudio(){try{localStorage.setItem('dt-audio2',JSON.stringify({levels:AUD.levels,muted:AUD.muted}))}catch(e){}}
 let ac=null;
 function audio(){try{if(!ac)initAudio();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
 function initAudio(){
@@ -13,7 +13,7 @@ function initAudio(){
   for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)*(i<ac.sampleRate*.01?i/(ac.sampleRate*.01):1)}
   AUD.rev=ac.createConvolver();AUD.rev.buffer=ir;const rg=ac.createGain();rg.gain.value=.5;AUD.rev.connect(rg).connect(AUD.master);
   const bus=(lv,send)=>{const g=ac.createGain();g.gain.value=lv;g.connect(AUD.master);if(send){const s=ac.createGain();s.gain.value=send;g.connect(s).connect(AUD.rev)}return g};
-  AUD.musicOut=bus(AUD.levels.music,.45);
+  AUD.musicOut=bus(AUD.levels.music*AUD.duck,.45);
   AUD.mfilt=ac.createBiquadFilter();AUD.mfilt.type='lowpass';AUD.mfilt.frequency.value=5200;AUD.music=ac.createGain();AUD.music.connect(AUD.mfilt).connect(AUD.musicOut);
   AUD.sfx=bus(AUD.levels.sfx,.28);AUD.amb=bus(AUD.levels.amb,.2);
   // shared noise buffer
@@ -21,7 +21,9 @@ function initAudio(){
   let l=0;const bb=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),bd=bb.getChannelData(0);for(let i=0;i<bd.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;bd[i]=l*3.5}AUD.brown=bb;
   startMusic();startAmbience();
 }
-function setLevel(k,v){AUD.levels[k]=v;saveAudio();if(!ac)return;const n={music:AUD.musicOut,sfx:AUD.sfx,amb:AUD.amb}[k];n.gain.setTargetAtTime(v,ac.currentTime,.05)}
+function setLevel(k,v){AUD.levels[k]=v;saveAudio();if(!ac)return;const n={music:AUD.musicOut,sfx:AUD.sfx,amb:AUD.amb}[k];n.gain.setTargetAtTime(k==='music'?v*AUD.duck:v,ac.currentTime,.05)}
+// during a match the music sits far back; the menu gets it at full level
+function musicDuck(on){AUD.duck=on?.35:1;if(ac)AUD.musicOut.gain.setTargetAtTime(AUD.levels.music*AUD.duck,ac.currentTime,.8)}
 function setMuted(m){AUD.muted=m;saveAudio();if(ac)AUD.master.gain.setTargetAtTime(m?0:1,ac.currentTime,.05)}
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 function env(g,t,a,peak,d,sus,rel,end){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(peak*sus,t+a,d);g.gain.setTargetAtTime(0,end,rel)}
@@ -71,7 +73,7 @@ function startMusic(){
       if(!tense){
         if(beat===0){bass(t,ch[0],BEAT*.95,.32);kick(t,.18)}
         else{ch[1].forEach(n=>accordion(t,n,BEAT*.42,.045));brush(t,.05)}
-        const lead=loop%4===3&&bar<8?null:(loop%2?'fiddle':'acc');
+        const lead=loop%2===0?null:(loop%4===1?'acc':'fiddle');
         if(lead)MEL[bar].forEach(([b,d,n])=>{if(b>=beat&&b<beat+1){const tt=next+(b-beat)*BEAT;lead==='acc'?accordion(tt,n,d*BEAT*.92,.075):fiddle(tt,n+(loop%4===1?0:12)-12+12,d*BEAT*.95,.06)}});
       }else if(beat===0&&bar%2===0){bass(t,38,BEAT*2.8,.22)}
       next+=BEAT;step++;
@@ -123,6 +125,8 @@ const sBang=()=>{if(!ac)return;const t=T();burst(t,1.6,1.5,'lowpass',3500);ping(
   burst(t+.25,1.2,.25,'lowpass',900);burst(t+.6,1.4,.12,'lowpass',500);setTimeout(()=>{const t2=T();ping(t2,2800,.12,.03,'sine')},60)};
 const sBeat=r=>{if(!ac)return;const t=T();ping(t,62,.18,.6,'sine',.7);ping(t+.17*(r||1),54,.16,.42,'sine',.7)};
 const sSlam=()=>{if(!ac)return;const t=T();burst(t,.2,.8,'lowpass',700);ping(t,95,.2,.5,'sine',.5);burst(t+.02,.08,.3,'bandpass',2600,2)};
+const sThud=()=>{if(!ac)return;const t=T();burst(t,.07,.35,'lowpass',900);burst(t,.03,.18,'bandpass',3000,1.5)};
+const sTurn=()=>{if(!ac)return;const t=T();ping(t,660,.25,.045,'triangle');ping(t+.09,880,.3,.04,'triangle')};
 const sBlip=()=>{if(!ac)return;ping(T(),520,.08,.06,'triangle',1.3)};
 const sSting=()=>{if(!ac)return;const t=T();[62,65,69,74].forEach((m,k)=>ping(t+k*.07,mtof(m+12),.6,.05,'triangle'))};
 const sDoom=()=>{if(!ac)return;const t=T();[50,49,46].forEach((m,k)=>ping(t+k*.28,mtof(m),.7,.12,'sawtooth'))};

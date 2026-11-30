@@ -1,8 +1,10 @@
 // game.js: what each player sees. It animates the engine's events, runs the menus and lobby,
 // the hand, the trigger, the camera and the HUD. The same code serves solo, host and guest.
 
-/* ---------- seats, guns, table card ---------- */
+/* ---------- table positions, guns, deck, table card ---------- */
+// Four places around the table. With fewer players, LAYOUTS spreads them out; position 0 is always you.
 const SEAT=[[0,1.55],[-1.55,0],[0,-1.55],[1.55,0]];
+const LAYOUTS={2:[0,2],3:[0,1,3],4:[0,1,2,3]};
 const GUN=SEAT.map(()=>makeGun());
 const GUN_HOME=SEAT.map((s,i)=>{const o=new THREE.Object3D();o.position.set(s[0],0,s[1]);o.lookAt(0,0,0);o.updateMatrixWorld();
   const x=i?.34:-.34,p=o.localToWorld(new THREE.Vector3(x,TABLE_Y+.016,.66)),t=o.localToWorld(new THREE.Vector3(x*.2,TABLE_Y+.016,.8));
@@ -10,19 +12,24 @@ const GUN_HOME=SEAT.map((s,i)=>{const o=new THREE.Object3D();o.position.set(s[0]
 GUN.forEach((g,i)=>{g.position.copy(GUN_HOME[i].p);g.quaternion.copy(GUN_HOME[i].q)});
 scene.add(box(.17,.03,.07,MAT.brass,0,TABLE_Y+.015,-.12));
 const tableCard=cardMesh('crown');tableCard.scale.setScalar(1.25);tableCard.position.set(0,TABLE_Y+.1,-.12);tableCard.rotation.x=-.12;tableCard.visible=false;scene.add(tableCard);
+const DECK_POS=new THREE.Vector3(.2,TABLE_Y+.002,-.05);
+const deck=makeDeck();deck.position.copy(DECK_POS);deck.rotation.y=.3;deck.visible=false;scene.add(deck);
 const fp=new THREE.Group();cam.add(fp);const handG=new THREE.Group();fp.add(handG);
 const fpLight=new THREE.PointLight(0xffc88a,.3,1.4,2);fpLight.position.set(0,.3,-.1);fp.add(fpLight);
 
 /* ---------- view state ---------- */
-let P=[],S={pile:[]},hand=[],C=[null,null,null,null],cast=[],pick=0,paws=null,mode='select',preview=null,hover=null,shake=0;
-let mySeat=0,seated=true,Q=[],qBusy=false,beatT=null,lobbyNick='';
-const CAM={yaw:0,pitch:0,yawT:0,pitchT:0,roll:0,rollT:0,userT:-1e9,blend:1,from:null,px:0,py:0,orbit:0};
+let P=[null,null,null,null],S={pile:[]},hand=[],C=[null,null,null,null],cast=[],pick=0,paws=null,mode='select',preview=null,hover=null,shake=0;
+let mySeat=0,seated=true,N=4,POS=[0,1,2,3],Q=[],qBusy=false,beatT=null,lobbyNick='';
+const FINE=matchMedia('(hover:hover) and (pointer:fine)').matches;
+const CAM={yaw:0,pitch:0,yawT:0,pitchT:0,roll:0,rollT:0,userT:-1e9,blend:1,from:null,px:0,py:0,orbit:0,overHand:false};
 const isTrue=c=>c===S.table||c==='wild';
-const li=g=>(g-mySeat+4)%4,gi=l=>(l+mySeat)%4;
+const li=g=>POS[((g-mySeat)%N+N)%N];
+const gi=pos=>{const r=POS.indexOf(pos);return r<0?-1:(r+mySeat)%N};
 const me0=l=>l===0&&seated;
 const who=l=>me0(l)?'You':P[l].name;
 const vb=(l,a,b)=>me0(l)?b:a;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const live=()=>[0,1,2,3].filter(l=>P[l]);
 function say(t){$('status').innerHTML=t}
 function seatsNow(){return ENG.on?pubSeats():(CL.seats||[])}
 
@@ -41,9 +48,9 @@ $('prev').onclick=()=>{audio();sBlip();showPick(pick-1)};
 $('next').onclick=()=>{audio();sBlip();showPick(pick+1)};
 function panel(id){for(const k of['pickCard','online','lobby'])$(k).hidden=k!==id}
 $('solo').onclick=()=>{audio();startSolo()};
-$('friends').onclick=async()=>{audio();panel('online');$('nick').value=lobbyNick||ROSTER[pick].name;$('netMsg').textContent='Connecting\u2026';
+$('friends').onclick=async()=>{audio();panel('online');$('nick').value=lobbyNick||ROSTER[pick].name;$('netMsg').textContent='Connecting…';
   $('create').disabled=$('join').disabled=true;
-  const room=await roomP;$('netMsg').textContent=room?'':(/claude\.ai$/.test(location.hostname)||location.hostname.endsWith('.claude.ai')?'Online play needs you to be signed in to Claude.':'Online play is not set up on this website yet. Solo play works.');
+  const room=await roomP;$('netMsg').textContent=room?'':'Online play is not set up on this site yet. Solo play works.';
   $('create').disabled=$('join').disabled=!room};
 $('onlineBack').onclick=()=>panel('pickCard');
 $('create').onclick=async()=>{audio();await enterLobby(newCode(),true)};
@@ -51,79 +58,91 @@ $('join').onclick=async()=>{audio();const code=cleanText($('code').value,12).toL
   if(code.length<3){$('netMsg').textContent='Type the table code your friend shared.';return}await enterLobby(code,false)};
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 async function enterLobby(code,host){
-  lobbyNick=cleanText($('nick').value,16)||ROSTER[pick].name;$('netMsg').textContent='Joining\u2026';
-  try{await netJoin(code,host,lobbyNick,ROSTER[pick].id)}catch(e){$('netMsg').textContent=e.message==='offline'?'Online play is not available in this view.':'Could not join that table. Try again.';return}
+  lobbyNick=cleanText($('nick').value,16)||ROSTER[pick].name;$('netMsg').textContent='Joining…';$('create').disabled=$('join').disabled=true;
+  try{await netJoin(code,host,lobbyNick,ROSTER[pick].id)}catch(e){$('netMsg').textContent=e.message==='offline'?'Online play is not available here.':'Could not connect. Check your internet and try again.';$('create').disabled=$('join').disabled=false;return}
+  $('create').disabled=$('join').disabled=false;
   $('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');renderLobby();
 }
 function renderLobby(){
   if($('lobby').hidden||!NET.table)return;
-  const ps=netPeerList();$('lobbyList').innerHTML='';
+  const ps=netPeerList(),host=NET.role==='host',bots=$('lobbyBots').checked;$('lobbyList').innerHTML='';
   ps.forEach(p=>{const row=document.createElement('li');const b=document.createElement('b');b.textContent=cleanText(p.presence.nick)||'Sailor';
-    const s=document.createElement('span');s.textContent=` the ${spInfo(validSp(p.presence.sp)).kind}${p.presence.role==='host'?' \u00b7 host':''}${p.isMe&&p.sameTab?' \u00b7 you':''}`;row.append(b,s);$('lobbyList').append(row)});
-  for(let k=ps.length;k<4;k++){const row=document.createElement('li');row.className='bot';row.textContent='Empty seat: a bot will play';$('lobbyList').append(row)}
-  const host=NET.role==='host';$('lobbyStart').hidden=!host;$('lobbyWait').hidden=host;
-  $('lobbyWait').textContent=netHost()?'Waiting for the host to deal\u2026':'Waiting for the host to arrive\u2026';
-  $('lobbyNote').textContent=ps.length>4?`${ps.length-4} more will watch until a seat frees up.`:'';
+    const s=document.createElement('span');s.textContent=` the ${spInfo(validSp(p.presence.sp)).kind}${p.presence.role==='host'?' · host':''}${p.isMe&&p.sameTab?' · you':''}`;row.append(b,s);$('lobbyList').append(row)});
+  if(bots)for(let k=ps.length;k<4;k++){const row=document.createElement('li');row.className='bot';row.textContent='Empty seat: a bot will play';$('lobbyList').append(row)}
+  $('lobbyStart').hidden=!host;$('botRow').hidden=!host;$('lobbyWait').hidden=host;
+  const humans=Math.min(4,ps.length);$('lobbyStart').disabled=host&&!bots&&humans<2;
+  $('lobbyWait').textContent=netHost()?'Waiting for the host to deal…':'Waiting for the host…';
+  $('lobbyNote').textContent=ps.length>4?`${ps.length-4} more will watch until a seat frees up.`:host&&!bots&&humans<2?'Without bots you need at least one friend at the table.':'';
 }
+$('lobbyBots').onchange=renderLobby;
 $('lobbyStart').onclick=()=>{audio();hostStart()};
 $('lobbyLeave').onclick=async()=>{await netLeave();panel('pickCard')};
 function hostStart(){
-  const ps=netPeerList(),others=ps.filter(p=>!(p.isMe&&p.sameTab)&&p.presence.role!=='host').slice(0,3);
-  const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,peer:NET.peer}];
-  others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),peer:p.peer,pk:String(p.presence.pk||'')}));
-  const used=new Set(seats.map(s=>s.sp)),pool=ROSTER.filter(r=>!used.has(r.id)).sort(()=>Math.random()-.5);
-  while(seats.length<4){const r=pool.shift()||ROSTER[rnd(6)];seats.push({kind:'ai',name:r.name,sp:r.id})}
+  const ps=netPeerList(),others=ps.filter(p=>!(p.isMe&&p.sameTab)&&p.presence.role!=='host').slice(0,3),bots=$('lobbyBots').checked;
+  const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,pid:PID}];
+  others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||'')}));
+  if(bots||seats.length<2){const used=new Set(seats.map(s=>s.sp)),pool=ROSTER.filter(r=>!used.has(r.id)).sort(()=>Math.random()-.5);
+    while(seats.length<4){const r=pool.shift()||ROSTER[rnd(6)];seats.push({kind:'ai',name:r.name,sp:r.id})}}
   enterGame();engRun(seats,{online:true});
 }
 function startSolo(){
   if(NET.table)netLeave();
   const you=ROSTER[pick],others=ROSTER.filter((_,k)=>k!==pick).sort(()=>Math.random()-.5).slice(0,3);
-  enterGame();engRun([{kind:'human',name:'You',sp:you.id},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false});
+  enterGame();engRun([{kind:'human',name:'You',sp:you.id,pid:PID},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false});
 }
 function enterGame(){
   if(preview){scene.remove(preview.root);preview=null}
   if(mode==='select'){CAM.from={p:cam.position.clone(),q:cam.quaternion.clone()};CAM.blend=0;tween(1600,k=>CAM.blend=k)}
-  mode='seat';$('select').hidden=true;$('hud').hidden=false;$('ov').hidden=true;
+  mode='seat';$('select').hidden=true;$('hud').hidden=false;$('ov').hidden=true;musicDuck(true);
 }
 function backToSelect(){
   engStop();if(NET.table&&NET.role==='host')netSet({st:null});
   Q=[];mode='select';$('ov').hidden=true;$('hud').hidden=true;$('select').hidden=false;$('hud').classList.remove('spect');
-  for(let i=0;i<4;i++)if(C[i]){scene.remove(C[i].root);C[i]=null}
-  clearPile();tableCard.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
-  stopBeats();hideTrigger();setTension(false);grade.uniforms.fade.value=0;S={pile:[]};
+  for(let i=0;i<4;i++){if(C[i]){scene.remove(C[i].root);C[i]=null}GUN[i].visible=true}
+  clearPile();tableCard.visible=false;deck.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
+  stopBeats();hideTrigger();setTension(false);grade.uniforms.fade.value=0;S={pile:[]};P=[null,null,null,null];musicDuck(false);
   panel(NET.table?'lobby':'pickCard');showPick(pick);renderLobby();
 }
 function onHostGone(){if(mode==='select'&&$('lobby').hidden)return;
-  overlay(`<h2 class="red">The host left</h2><p>The table closed when the host left.</p>`,[['Back to the menu','play',async()=>{await netLeave();backToSelect()}]])}
+  overlay(`<h2 class="red">The host left</h2><p>The host's connection has been gone for 30 seconds, so the table closed.</p>`,[['Back to the menu','play',async()=>{await netLeave();backToSelect()}]])}
+function onHostAway(){if(mode!=='select')$('net').textContent='Host connection lost. Waiting for them…';$('net').hidden=mode==='select'}
+function onHostBack(){$('net').hidden=true}
+function onNetStatus(){if(mode==='select')return;const off=NET.table&&NET.status==='reconnecting';$('net').textContent='Connection lost. Reconnecting…';$('net').hidden=!off}
 async function onHostState(st,hpk){
   if(!st||typeof st!=='object'||!st.g||!Array.isArray(st.seats)||!Array.isArray(st.log))return;
   CL.hostPk=String(hpk||'');
-  if(st.g!==CL.g){CL.g=st.g;CL.lastEv=0;CL.hv=0;CL.hand=[];CL.seats=st.seats;Q=[];
-    if(mode==='select')enterGame();if(!st.log.length||st.log[0].id!==1)consume({t:'start'})}
+  if(st.g!==CL.g){CL.g=st.g;CL.hv=0;CL.hand=[];CL.seats=st.seats;Q=[];
+    // joining mid-game: start from this round's deal instead of replaying everything
+    const deal=[...st.log].reverse().find(e=>e&&e.t==='deal');CL.lastEv=st.log.length&&st.log[0].id!==1?(deal?deal.id-1:st.log[st.log.length-1].id):0;
+    if(mode==='select')enterGame();if(CL.lastEv>0||!st.log.length)consume({t:'start'})}
   CL.seats=st.seats;
-  const mine=st.h&&NET.peer?st.h[NET.peer]:null;
+  const mine=st.h&&st.h[PID];
   if(mine&&mine.v>CL.hv){try{const txt=await unseal(CL.hostPk,mine.x);if(mine.v>CL.hv){CL.hv=mine.v;CL.hand=[...txt].map(c=>DECODE[c]).filter(Boolean);CL.waiters.splice(0).forEach(f=>f())}}catch(e){console.error(e)}}
   for(const ev of st.log)if(ev&&ev.id>CL.lastEv){CL.lastEv=ev.id;consume(ev)}
 }
-function onRemoteEmote(peer,k){
-  const ss=seatsNow(),g=ss.findIndex(s=>s.p===peer);if(g<0||!EMOTES[k]||mode==='select')return;
+function onRemoteEmote(pid,k){
+  const ss=seatsNow(),g=ss.findIndex(s=>s.p===pid);if(g<0||!EMOTES[k]||mode==='select')return;
   bubble(li(g),EMOTES[k][0]);if(ENG.on)engEmoteReact(g,k);
 }
 function myHand(hv){
   if(ENG.on)return Promise.resolve(ENG.seats[mySeat].hand.slice());
   if(CL.hv>=hv)return Promise.resolve(CL.hand.slice());
-  return new Promise(res=>{const t=setTimeout(()=>res(CL.hand.slice()),4000);CL.waiters.push(()=>{clearTimeout(t);res(CL.hand.slice())})});
+  return new Promise(res=>{const t=setTimeout(()=>res(CL.hand.slice()),5000);CL.waiters.push(()=>{clearTimeout(t);res(CL.hand.slice())})});
 }
 
 /* ---------- table helpers ---------- */
-function updFan(l){const c=C[l];if(!c||!c.fan)return;while(c.fan.children.length)c.fan.remove(c.fan.children[0]);
-  const n=P[l]&&P[l].alive?P[l].count:0;
-  for(let k=0;k<n;k++){const m=cardMesh('back');m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.75);const o=k-(n-1)/2;
-    m.position.set(o*.024,-Math.abs(o)*.004,k*.002);m.rotation.z=o*.16;c.fan.add(m)}}
-function buildHand(){hand.forEach(m=>handG.remove(m));hand=(P[0].hand||[]).map(r=>{const m=cardMesh(r,true);m.position.set(0,-.5,-.46);handG.add(m);return m})}
+function updFan(l){const c=C[l];if(!c||!c.fan)return;const n=P[l]&&P[l].alive?P[l].count:0;
+  while(c.fan.children.length<5){const m=cardMesh('back');m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.75);c.fan.add(m)}
+  c.fan.children.forEach((m,k)=>{m.visible=k<n;const o=k-(n-1)/2;m.position.set(o*.024,-Math.abs(o)*.004,k*.002);m.rotation.z=o*.16})}
+function buildHand(hidden){hand.forEach(m=>handG.remove(m));hand=(P[0].hand||[]).map((r,k)=>{const m=cardMesh(r,true);m.visible=!hidden;const s=handSlot(k,P[0].hand.length);m.position.copy(s);if(!hidden)m.position.y-=.25;handG.add(m);return m})}
 function clearPile(){(S.pile||[]).forEach(m=>scene.remove(m));S.pile=[]}
-function pilePos(){const n=S.pile.length;return new THREE.Vector3((Math.random()-.5)*.18,TABLE_Y+.002+n*.0022,.12+(Math.random()-.5)*.14)}
-const faceDown=()=>new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,Math.random()*6.28,0,'YXZ'));
+function pilePos(){const n=S.pile.length;return new THREE.Vector3((Math.random()-.5)*.18,TABLE_Y+.003+n*.0024,.12+(Math.random()-.5)*.14)}
+const faceDownQ=ry=>new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,ry==null?Math.random()*6.28:ry,0,'YXZ'));
+const faceUpQ=ry=>new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,ry||0,0,'YXZ'));
+const easeOut=k=>1-Math.pow(1-k,2.2);
+function flyTo(m,p,q,ms,arc){const p0=m.position.clone(),q0=m.quaternion.clone();
+  return tween(ms,k=>{m.position.lerpVectors(p0,p,k);m.position.y+=Math.sin(k*Math.PI)*(arc||0);m.quaternion.copy(q0).slerp(q,k)},easeOut)}
+function slide(m,dir,dist,ms){const p0=m.position.clone();return tween(ms,k=>{m.position.copy(p0).addScaledVector(dir,dist*k)},easeOut)}
 function bubble(l,text,ms){
   if(!P[l]||!text)return;speak(cast[l].id,text);
   if(me0(l)){const b=$('myBub');b.textContent=text;b.hidden=false;clearTimeout(b._t);b._t=setTimeout(()=>b.hidden=true,ms||2200);return}
@@ -140,67 +159,92 @@ function stopBeats(){clearTimeout(beatT);beatT=null}
 function consume(ev){Q.push(ev);if(!qBusy)pump()}
 async function pump(){qBusy=true;while(Q.length){const ev=Q.shift();try{const h=HANDLERS[ev.t];if(h)await h(ev)}catch(e){console.error(e)}}qBusy=false;if(!ENG.on)syncSeats();refresh()}
 const qs=ms=>sleep(Q.length?ms*.2:ms);
-function syncSeats(){const ss=CL.seats;if(!ss||P.length!==4)return;for(let l=0;l<4;l++){const s=ss[gi(l)];if(!s)continue;const p=P[l];
-  if(p.alive&&!s.a){p.alive=false;if(C[l])C[l].a.dead=true}p.pulls=s.u|0;if(!me0(l)&&p.count!==s.c){p.count=s.c|0;updFan(l)}}}
+function syncSeats(){const ss=CL.seats;if(!ss||ss.length!==N)return;for(let g=0;g<N;g++){const l=li(g),s=ss[g],p=P[l];if(!s||!p)continue;
+  if(p.alive&&!s.a){p.alive=false;if(C[l])C[l].a.dead=true}p.pulls=s.u|0;p.away=!!s.w;if(!me0(l)&&p.count!==s.c){p.count=s.c|0;updFan(l)}}}
 const HANDLERS={
   async start(){
-    const ss=seatsNow();if(ss.length!==4)return;
-    if(ENG.on){mySeat=ENG.local;seated=true}else{const k=ss.findIndex(s=>s.p&&s.p===NET.peer);seated=k>=0;mySeat=seated?k:0}
-    cast=[0,1,2,3].map(l=>spInfo(validSp(ss[gi(l)].s)));
-    P=[0,1,2,3].map(l=>{const s=ss[gi(l)];return{name:cleanText(s.n)||'Sailor',alive:true,count:0,pulls:0,bubble:'',bubbleT:0,hand:[],ai:!!s.k}});
-    for(let l=0;l<4;l++){if(C[l]){scene.remove(C[l].root);C[l]=null}if(l>0||!seated){C[l]=buildChar(cast[l]);placeChar(C[l],SEAT[l]);C[l].gun=GUN[l]}}
+    const ss=seatsNow();if(ss.length<2||ss.length>4)return;
+    N=ss.length;POS=LAYOUTS[N];
+    if(ENG.on){mySeat=ENG.local;seated=true}else{const k=ss.findIndex(s=>s.p&&s.p===PID);seated=k>=0;mySeat=seated?k:0}
+    cast=[null,null,null,null];P=[null,null,null,null];
+    for(let g=0;g<N;g++){const l=li(g),s=ss[g];cast[l]=spInfo(validSp(s.s));P[l]={name:cleanText(s.n)||'Sailor',alive:true,count:0,pulls:0,bubble:'',bubbleT:0,hand:[],ai:!!s.k,away:false}}
+    for(let l=0;l<4;l++){if(C[l]){scene.remove(C[l].root);C[l]=null}GUN[l].visible=!!P[l];
+      if(P[l]&&(l>0||!seated)){C[l]=buildChar(cast[l]);placeChar(C[l],SEAT[l]);C[l].gun=GUN[l]}}
     if(paws)fp.remove(paws.L,paws.R);paws=null;if(seated){paws=buildPaws(cast[0]);fp.add(paws.L,paws.R)}
     for(let i=0;i<4;i++){GUN[i].position.copy(GUN_HOME[i].p);GUN[i].quaternion.copy(GUN_HOME[i].q)}
-    clearPile();hand.forEach(m=>handG.remove(m));hand=[];stopBeats();hideTrigger();setTension(false);
-    S={pile:[],last:null,phase:'',table:null,round:0,focus:null,danger:0,youGun:null,turn:null};
+    clearPile();hand.forEach(m=>handG.remove(m));hand=[];stopBeats();hideTrigger();setTension(false);deck.visible=false;
+    S={pile:[],last:null,phase:'',table:null,round:0,focus:null,danger:0,youGun:null,turn:null,turnEnd:0};
     CAM.rollT=0;grade.uniforms.fade.value=0;handG.visible=true;tableCard.visible=false;
     if(mode!=='select')mode=seated?'seat':'spectate';
     $('hud').classList.toggle('spect',!seated);$('ov').hidden=true;$('newGame').hidden=!ENG.on;
-    say(seated?'Pull up a chair. Dealing soon\u2026':'You are watching this game. You get a seat in the next one.');refresh();
+    say(seated?'Pull up a chair. Dealing soon…':'You are watching this game. You get a seat in the next one.');refresh();
+    try{R.compile(scene,cam)}catch(e){}
   },
   async deal(ev){
-    S.round=ev.r|0;S.table=RANKS.includes(ev.tb)?ev.tb:'crown';S.last=null;S.turn=null;clearPile();
-    P.forEach(p=>{p.count=p.alive?5:0;p.bubble=''});
-    tableCard.userData.front.material.map=cardTex(S.table);tableCard.userData.front.material.needsUpdate=true;tableCard.visible=true;
-    if(seated&&P[0].alive){P[0].hand=await myHand(ev.hv)}else P[0].hand=[];
-    buildHand();for(let l=0;l<4;l++)if(!me0(l))updFan(l);sShuffle();
-    say(`Round ${S.round}. The table card is <em>${NAME[S.table]}</em>.`);refresh();await qs(900);
+    S.round=ev.r|0;S.table=RANKS.includes(ev.tb)?ev.tb:'crown';S.last=null;S.turn=null;S.phase='';clearPile();
+    live().forEach(l=>{P[l].count=0;P[l].bubble='';updFan(l)});
+    setTableCard(S.table);
+    say(`Round ${S.round}. The table card is <em>${NAME[S.table]}</em>.`);refresh();
+    P[0].hand=seated&&P[0].alive?await myHand(ev.hv):[];
+    buildHand(true);
+    const fast=Q.length>0,order=[];
+    for(let r=1;r<=N;r++){const l=li((mySeat+r)%N);if(P[l]&&P[l].alive)order.push(l)}
+    deck.visible=true;setDeck(order.length*5);sShuffle();await sleep(fast?50:450);
+    const lands=[];let dealt=0,mine=0;
+    for(let k=0;k<5;k++)for(const l of order){
+      const card=me0(l)?cardMesh(P[0].hand[mine]||'back'):cardMesh('back');
+      card.position.copy(DECK_POS).add(new THREE.Vector3(0,.012,0));card.quaternion.copy(faceDownQ(.3));scene.add(card);
+      let dest,q;
+      if(me0(l)){const hm=hand[mine++],s=handSlot(hand.indexOf(hm),hand.length);dest=cam.localToWorld(s.clone());q=cam.quaternion.clone();
+        lands.push(flyTo(card,dest,q,fast?80:430,.16).then(()=>{scene.remove(card);if(hm)hm.visible=true}))}
+      else if(C[l]){dest=new THREE.Vector3();C[l].fan.getWorldPosition(dest);q=C[l].root.quaternion.clone();
+        lands.push(flyTo(card,dest,q,fast?80:400,.14).then(()=>{scene.remove(card);P[l].count++;updFan(l)}))}
+      else{scene.remove(card);P[l].count++}
+      sCard();dealt++;setDeck(order.length*5-dealt);await sleep(fast?10:DEAL_GAP);
+    }
+    await Promise.all(lands);deck.visible=false;
+    live().forEach(l=>{if(!me0(l)){P[l].count=P[l].alive?5:0;updFan(l)}});
+    hand.forEach(m=>m.visible=true);refresh();
   },
   turn(ev){
-    const l=li(ev.s);S.turn=l;S.focus=l;S.mustCall=!!ev.m;
-    if(me0(l)){S.phase='you';say(S.mustCall?'Everyone else is out of cards. You must call <em>Liar</em>.':S.last&&S.last.by!==0?`${esc(P[S.last.by].name)} claims ${S.last.n} <em>${NAME[S.table]}</em>. Play on, or call Liar?`:`Your lead. Pick 1\u20133 cards to play as <em>${NAME[S.table]}</em>.`)}
-    else{S.phase='';say(`${esc(P[l].name)} is thinking\u2026`)}
+    const l=li(ev.s);S.turn=l;S.focus=l;S.mustCall=!!ev.m;S.turnEnd=ev.dl?performance.now()+ev.dl*1000:0;
+    if(me0(l)){S.phase='you';sTurn();say(S.mustCall?'Everyone else is out of cards. You must call <em>Liar</em>.':S.last&&S.last.by!==0?`${esc(P[S.last.by].name)} claims ${S.last.n} <em>${NAME[S.table]}</em>. Throw cards, or call Liar?`:`Your lead. Pick 1–3 cards to throw as <em>${NAME[S.table]}</em>.`)}
+    else{S.phase='';say(`${esc(P[l].name)} is thinking…`)}
     refresh();
   },
   async play(ev){
-    const l=li(ev.s),n=clamp(ev.n|0,1,3),meshes=[];S.phase='';S.waitAck=0;
+    const l=li(ev.s),n=clamp(ev.n|0,1,3),meshes=[];S.phase='';S.waitAck=0;S.turnEnd=0;
     if(me0(l)){
       const ix=(Array.isArray(ev.ix)?ev.ix:[]).slice().sort((a,b)=>b-a);
       ix.forEach(k=>{const hm=hand[k];if(!hm)return;const m=cardMesh(hm.userData.rank);hm.getWorldPosition(m.position);hm.getWorldQuaternion(m.quaternion);
         scene.add(m);meshes.push(m);handG.remove(hm);hand.splice(k,1);P[0].hand.splice(k,1)});
-      if(!ENG.on&&CL.hv>=ev.hv&&CL.hand.length!==P[0].hand.length){P[0].hand=CL.hand.slice();buildHand()}
+      if(!ENG.on&&CL.hv>=ev.hv&&CL.hand.length!==P[0].hand.length){P[0].hand=CL.hand.slice();buildHand(false)}
     }else{
-      const from=new THREE.Vector3();if(C[l])C[l].fan.getWorldPosition(from);
-      for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;m.position.copy(from);if(C[l])m.quaternion.copy(C[l].root.quaternion);scene.add(m);meshes.push(m)}
+      const c=C[l],from=new THREE.Vector3();if(c){c.fan.getWorldPosition(from);tween(260,k=>c.a.reach=k).then(()=>sleep(250)).then(()=>tween(380,k=>c.a.reach=1-k))}
+      for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;m.position.copy(from);if(c)m.quaternion.copy(c.root.quaternion);scene.add(m);meshes.push(m)}
       P[l].count=Math.max(0,P[l].count-n);updFan(l);
     }
     S.last={by:l,n:meshes.length||n,meshes};refresh();
-    await Promise.all(meshes.map((m,k)=>sleep(k*110).then(()=>{sCard();S.pile.push(m);return moveTo(m,pilePos(),faceDown(),480)})));
+    await Promise.all(meshes.map((m,k)=>sleep(k*120+(me0(l)?0:180)).then(async()=>{
+      const p=pilePos(),q=faceDownQ(),dir=new THREE.Vector3().subVectors(p,m.position).setY(0).normalize();
+      S.pile.push(m);await flyTo(m,p.clone().addScaledVector(dir,-.035),q,Q.length?60:360,.12);sThud();await slide(m,dir,.035,170)})));
     const c=C[l];
     if(ev.x)bubble(l,ev.x);if(ev.tl&&c){c.a.tell=1.6;c.a.tellType=cast[l].tell}if(ev.md&&c)setMood(c,ev.md,1.6);
-    say(`${esc(who(l))} ${vb(l,'plays','play')} ${n}, claiming <em>${NAME[S.table]}</em>.`);
+    say(`${esc(who(l))} ${vb(l,'throws','throw')} ${n}, claiming <em>${NAME[S.table]}</em>.`);
     await qs(300);
   },
-  say(ev){const l=li(ev.s);if(!P[l])return;bubble(l,ev.x);const c=C[l];if(ev.lf)P[l].ai=true;if(!c)return;if(ev.tl){c.a.tell=1.4;c.a.tellType=cast[l].tell}if(ev.md)setMood(c,ev.md,2);if(ev.lg)c.a.laugh=.8},
+  say(ev){const l=li(ev.s);if(!P[l])return;bubble(l,ev.x);const c=C[l];if(!c)return;if(ev.tl){c.a.tell=1.4;c.a.tellType=cast[l].tell}if(ev.md)setMood(c,ev.md,2);if(ev.lg)c.a.laugh=.8},
+  away(ev){const l=li(ev.s);if(!P[l])return;P[l].away=!!ev.w;if(ev.w)say(`${esc(P[l].name)} lost their connection. Their seat is kept for them.`);else say(`${esc(P[l].name)} is back.`)},
   async call(ev){
-    const c=li(ev.s),t=li(ev.tg);S.phase='';S.waitAck=0;sSlam();bubble(c,ev.x||'Liar!');
+    const c=li(ev.s),t=li(ev.tg);S.phase='';S.waitAck=0;S.turnEnd=0;sSlam();bubble(c,ev.x||'Liar!');
     if(C[c])setMood(C[c],'angry',3);if(C[t])setMood(C[t],'scared',2);
     say(`<b>${esc(who(c))}</b> ${vb(c,'calls','call')} ${me0(t)?'you':esc(P[t].name)} a liar!`);S.focus='pile';refresh();await qs(1000);
   },
   async rev(ev){
     if(!S.last)return;const t=li(ev.s),lie=!!ev.l,cards=Array.isArray(ev.c)?ev.c:[];
-    S.last.meshes.forEach((m,k)=>{const r=RANKS.includes(cards[k])||cards[k]==='wild'?cards[k]:'wild';m.userData.rank=r;m.userData.front.material.map=cardTex(r);m.userData.front.material.needsUpdate=true});
-    await reveal();
+    S.last.meshes.forEach((m,k)=>setCardFace(m,RANKS.includes(cards[k])||cards[k]==='wild'?cards[k]:'wild',false));
+    await flipUp();await reveal();
+    S.last.meshes.forEach(m=>{if(!isTrue(m.userData.rank))setCardFace(m,m.userData.rank,true)});
     const caller=S.turn;
     say(lie?`${esc(who(t))} ${vb(t,'was','were')} <em>lying</em>.`:`All true. ${caller!=null?esc(who(caller))+' '+vb(caller,'was','were'):'The caller was'} <em>wrong</em>.`);
     if(ev.x)bubble(t,ev.x);
@@ -209,14 +253,14 @@ const HANDLERS={
     await qs(1700);await settle();
   },
   async lift(ev){
-    const l=li(ev.s);P[l].pulls=ev.u|0;S.focus=l;lean(.16,l);setTension(true);for(let k=0;k<4;k++)if(C[k]&&k!==l)setMood(C[k],'scared',5);
-    say(`${esc(who(l))} ${vb(l,'lifts','lift')} the revolver. Chamber ${P[l].pulls} of 6\u2026`);refresh();startBeats();
+    const l=li(ev.s);if(!P[l])return;P[l].pulls=ev.u|0;S.focus=l;lean(.16,l);setTension(true);for(let k=0;k<4;k++)if(C[k]&&k!==l)setMood(C[k],'scared',5);
+    say(`${esc(who(l))} ${vb(l,'lifts','lift')} the revolver. Chamber ${P[l].pulls} of 6…`);refresh();startBeats();
     if(me0(l)){await youLift();showTrigger(ev.dl||15)}
     else{const c=C[l];if(c){c.holdGun=true;setMood(c,'scared',8);sCock();setTimeout(sSpin,250);await tween(750,k=>c.a.raise=k)}
-      if(ev.dl)say(`${esc(P[l].name)} has the revolver to their head. Waiting for the trigger\u2026`)}
+      if(ev.dl)say(`${esc(P[l].name)} has the revolver to their head…`)}
   },
   async shot(ev){
-    const l=li(ev.s),dead=!!ev.d;stopBeats();hideTrigger();S.phase='';
+    const l=li(ev.s),dead=!!ev.d;if(!P[l])return;stopBeats();hideTrigger();S.phase='';
     if(me0(l))await youShot(dead);else await rivalShot(l,dead);
     if(dead){P[l].alive=false;P[l].count=0;if(!me0(l))updFan(l);say(`<em>BANG.</em> ${me0(l)?'You are out.':esc(P[l].name)+' is out.'}`)}
     else{say(`<em>Click.</em> ${esc(who(l))} ${vb(l,'lives','live')} another round.`);if(ev.x)bubble(l,ev.x)}
@@ -229,24 +273,29 @@ const HANDLERS={
     const head=won?`<h2>Last one standing</h2><p>The tavern goes quiet. The pot is yours.</p>`:`<h2 class="red">${esc(w.name)} wins</h2><p>${esc(w.name)} the ${esc(cast[l].kind)} takes the pot.</p>`;
     if(ENG.on&&!ENG.online)overlay(head,[['Play again','play',()=>startSolo()],['Change character','ghost2',()=>backToSelect()]]);
     else if(ENG.on)overlay(head,[['Deal again','play',()=>hostStart()],['Back to the lobby','ghost2',()=>backToSelect()]]);
-    else overlay(head+`<p>Waiting for the host to deal again\u2026</p>`,[['Leave the table','ghost2',async()=>{await netLeave();backToSelect()}]]);
+    else overlay(head+`<p>Waiting for the host to deal again…</p>`,[['Leave the table','ghost2',async()=>{await netLeave();backToSelect()}]]);
   }
 };
 
 /* ---------- reveal and the revolver ---------- */
+async function flipUp(){
+  // flip the played cards over where they lie on the pile
+  await Promise.all(S.last.meshes.map((m,k)=>sleep(k*120).then(()=>{sCard();const e=new THREE.Euler().setFromQuaternion(m.quaternion,'YXZ');
+    const p=m.position.clone();return tween(420,t=>{m.position.copy(p);m.position.y+=Math.sin(t*Math.PI)*.07;m.quaternion.copy(faceDownQ(e.y)).slerp(faceUpQ(e.y),t)},easeOut)})));
+  await qs(350);
+}
 async function reveal(){
   const ms=S.last.meshes,n=ms.length,f=new THREE.Vector3(),right=new THREE.Vector3(),tmp=new THREE.Object3D();
   cam.getWorldDirection(f);right.crossVectors(f,cam.up).normalize();
   await Promise.all(ms.map((m,k)=>{
     const p=mode!=='seat'?new THREE.Vector3((k-(n-1)/2)*.2,TABLE_Y+.35,.1):cam.position.clone().addScaledVector(f,.8).addScaledVector(right,(k-(n-1)/2)*.17).add(new THREE.Vector3(0,.03,0));
     tmp.position.copy(p);tmp.lookAt(cam.position);const q=tmp.quaternion.clone();
-    return sleep(k*160).then(()=>{sCard();tween(520,e=>m.scale.setScalar(1+e*.5));return moveTo(m,p,q,520)})}));
-  ms.forEach(m=>{if(!isTrue(m.userData.rank))m.userData.front.material.emissive.set(0x8a0c0c)});
+    return sleep(k*120).then(()=>{tween(480,e=>m.scale.setScalar(1+e*.5),easeOut);return flyTo(m,p,q,480,.05)})}));
 }
 async function settle(){
   if(!S.last)return;
-  await Promise.all(S.last.meshes.map((m,k)=>{const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,Math.random()*.4-.2,0,'YXZ'));
-    tween(400,e=>m.scale.setScalar(1.5-e*.5));return moveTo(m,new THREE.Vector3((k-(S.last.n-1)/2)*.13,TABLE_Y+.03,.32),q,450)}));
+  await Promise.all(S.last.meshes.map((m,k)=>{tween(420,e=>m.scale.setScalar(1.5-e*.5));
+    return flyTo(m,new THREE.Vector3((k-(S.last.n-1)/2)*.13,TABLE_Y+.03,.32),faceUpQ(Math.random()*.4-.2),450,.04)}));
 }
 async function youLift(){handG.visible=false;S.youGun=0;sCock();setTimeout(sSpin,250);await tween(850,k=>{S.youGun=k;S.danger=k*.9;CAM.rollT=k*.07})}
 async function youShot(dead){
@@ -266,7 +315,7 @@ async function rivalShot(l,dead){
   if(!c.holdGun){c.holdGun=true;await tween(500,k=>c.a.raise=k)}
   if(dead){
     sBang();flashL.position.copy(GUN[l].position);flashL.intensity=12;grade.uniforms.flash.value=.45;shake=.035;
-    c.holdGun=false;c.a.dead=true;tween(300,k=>c.a.raise=1-k);for(let k=0;k<4;k++)if(C[k]&&k!==l&&P[k].alive)C[k].a.flinch=.5;
+    c.holdGun=false;c.a.dead=true;tween(300,k=>c.a.raise=1-k);for(let k=0;k<4;k++)if(C[k]&&k!==l&&P[k]&&P[k].alive)C[k].a.flinch=.5;
     const drop=GUN_HOME[l].p.clone().add(new THREE.Vector3((Math.random()-.5)*.2,0,(Math.random()-.5)*.1));await moveTo(GUN[l],drop,GUN_HOME[l].q,320);sSlam();
   }else{
     sClick();c.a.flinch=.4;await sleep(550);setMood(c,'happy',3);await tween(550,k=>c.a.raise=1-k);c.holdGun=false;await moveTo(GUN[l],GUN_HOME[l].p,GUN_HOME[l].q,300);
@@ -276,7 +325,7 @@ async function rivalShot(l,dead){
 /* ---------- the trigger: hold to squeeze ---------- */
 let trig={on:false,t0:0,raf:0,deadline:0};
 function showTrigger(sec){trig={on:true,t0:0,raf:0,deadline:performance.now()+sec*1000};S.phase='trigger';$('trigger').hidden=false;$('trigFill').style.transform='scaleX(0)';
-  say('Your turn at the gun. <em>Hold</em> the trigger to squeeze.');trigLoop();refresh()}
+  say('Your turn at the gun. <em>Hold</em> the trigger, or hold Space, to squeeze.');trigLoop();refresh()}
 function hideTrigger(){trig.on=false;$('trigger').hidden=true;cancelAnimationFrame(trig.raf)}
 function trigLoop(){
   if(!trig.on)return;const now=performance.now();
@@ -296,25 +345,29 @@ for(const ev of['pointerup','pointerleave','pointercancel'])$('trigger').addEven
 function sendIntent(act){
   if(ENG.on){engineIntent(mySeat,act);return}
   NET.actSeq++;netSet({act:Object.assign({},act,{seq:NET.actSeq,g:CL.g})});
-  if(act.type!=='trigger'){const seq=NET.actSeq;S.waitAck=seq;setTimeout(()=>{if(S.waitAck===seq&&S.turn===0&&!S.phase){S.phase='you';refresh()}},5000)}
+  if(act.type!=='trigger'){const seq=NET.actSeq;S.waitAck=seq;setTimeout(()=>{if(S.waitAck===seq&&S.turn===0&&!S.phase){S.phase='you';refresh()}},6000)}
 }
 
 /* ---------- input ---------- */
+// Desktop: the view follows the mouse (no dragging), cards are clicked, Space throws, L calls Liar.
+// Touch: drag to look, tap cards; the view turns to whoever is acting when you leave it alone.
 addEventListener('pointerdown',()=>audio(),{once:true});addEventListener('keydown',()=>audio(),{once:true});
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function pickCard(e){ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
-  const hits=ray.intersectObjects(hand.map(m=>m.userData.front));if(!hits.length)return null;return hand.find(m=>m.userData.front===hits[0].object)||null}
+  const hits=ray.intersectObjects(hand.filter(m=>m.visible).map(m=>m.userData.front));if(!hits.length)return null;return hand.find(m=>m.userData.front===hits[0].object)||null}
 function toggle(m){if(!m||S.phase!=='you'||S.mustCall)return;const n=hand.filter(h=>h.userData.sel).length;
   if(m.userData.sel)m.userData.sel=false;else if(n<3)m.userData.sel=true;else return;sCard();refresh()}
-canvas.addEventListener('pointerdown',e=>{audio();down={x:e.clientX,y:e.clientY,yaw:CAM.yawT,pitch:CAM.pitchT,moved:false};try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{audio();if(e.button===2){doLiar();return}down={x:e.clientX,y:e.clientY,yaw:CAM.yawT,pitch:CAM.pitchT,moved:false,touch:e.pointerType!=='mouse'};
+  if(down.touch)try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
 canvas.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse'){CAM.px=e.clientX/innerWidth-.5;CAM.py=e.clientY/innerHeight-.5}
-  if(down){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>8)down.moved=true;
-    if(down.moved&&mode==='seat'){CAM.yawT=clamp(down.yaw+dx*.004,-1.15,1.15);CAM.pitchT=clamp(down.pitch+dy*.003,-.4,.45);CAM.userT=performance.now()}}
-  else if(e.pointerType==='mouse'){hover=pickCard(e);canvas.style.cursor=hover&&S.phase==='you'&&!S.mustCall?'pointer':'default'}
+  if(e.pointerType==='mouse'){CAM.px=e.clientX/innerWidth-.5;CAM.py=e.clientY/innerHeight-.5;hover=pickCard(e);CAM.overHand=!!hover||e.clientY>innerHeight*.66;
+    canvas.style.cursor=hover&&S.phase==='you'&&!S.mustCall?'pointer':'default'}
+  if(down&&down.touch){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>10)down.moved=true;
+    if(down.moved&&mode==='seat'){CAM.yawT=clamp(down.yaw+dx*.005,-1.15,1.15);CAM.pitchT=clamp(down.pitch+dy*.003,-.4,.45);CAM.userT=performance.now()}}
 });
-canvas.addEventListener('pointerup',e=>{if(down&&!down.moved)toggle(pickCard(e));down=null});
-canvas.addEventListener('dblclick',()=>{CAM.yawT=0;CAM.pitchT=0});
+canvas.addEventListener('pointerup',e=>{if(down&&!down.moved&&e.button!==2)toggle(pickCard(e));down=null});
+document.addEventListener('mouseleave',()=>{CAM.px=0;CAM.py=0});
 function doPlay(){if(S.phase!=='you'||S.mustCall)return;const idxs=hand.map((m,k)=>m.userData.sel?k:-1).filter(k=>k>=0);if(!idxs.length)return;S.phase='';refresh();sendIntent({type:'play',idxs})}
 function doLiar(){if(S.phase!=='you'||!S.last||S.last.by===0)return;S.phase='';refresh();sendIntent({type:'call'})}
 $('playBtn').onclick=()=>{audio();doPlay()};
@@ -341,12 +394,10 @@ addEventListener('keydown',e=>{
   if(k===' '&&trig.on){e.preventDefault();if(!trig.t0&&!e.repeat)trig.t0=performance.now();return}
   if(mode==='select'){if(!$('pickCard').hidden&&!$('select').hidden){if(k==='arrowleft'||k==='a')showPick(pick-1);if(k==='arrowright'||k==='d')showPick(pick+1);if(k==='enter'){e.preventDefault();audio();startSolo()}}return}
   if(k>='1'&&k<='5'){toggle(hand[+k-1]);return}
-  if(k==='enter'||k===' '){e.preventDefault();doPlay()}
+  if(k===' '||k==='enter'){e.preventDefault();doPlay()}
   if(k==='l')doLiar();
   const ek='qwer'.indexOf(k);if(ek>=0)emote(ek);
-  if(k==='arrowleft'||k==='a'){CAM.yawT=clamp(CAM.yawT+.45,-1.15,1.15);CAM.userT=performance.now()}
-  if(k==='arrowright'||k==='d'){CAM.yawT=clamp(CAM.yawT-.45,-1.15,1.15);CAM.userT=performance.now()}
-  if(k==='s'||k==='arrowdown'){CAM.yawT=0;CAM.pitchT=0}
+  if(!FINE){if(k==='arrowleft'||k==='a'){CAM.yawT=clamp(CAM.yawT+.45,-1.15,1.15);CAM.userT=performance.now()}if(k==='arrowright'||k==='d'){CAM.yawT=clamp(CAM.yawT-.45,-1.15,1.15);CAM.userT=performance.now()}}
   if(k==='m'){audio();setMuted(!AUD.muted);$('v-mute').checked=AUD.muted}
   if(k==='h'||k==='?')$('help').hidden=!$('help').hidden;
 });
@@ -354,13 +405,13 @@ addEventListener('keyup',e=>{if(e.key===' ')trigUp()});
 
 /* ---------- HUD ---------- */
 const tags=[1,2,3].map(()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<span class="bub"></span><b></b><small></small><span class="info"></span>';$('tags').appendChild(t);return t});
-const dots=u=>'\u25cf'.repeat(clamp(u|0,0,6))+'\u25cb'.repeat(6-clamp(u|0,0,6));
+const dots=u=>'●'.repeat(clamp(u|0,0,6))+'○'.repeat(6-clamp(u|0,0,6));
 function refresh(){
   const mine=S.phase==='you',n=hand.filter(h=>h.userData.sel).length;
   $('playBtn').disabled=!(mine&&!S.mustCall&&n>=1);
-  $('playBtn').textContent=n?`Play ${n} as ${NAME[S.table]}`:'Play cards';
+  $('playBtn').textContent=n?`Throw ${n} as ${NAME[S.table]}`:'Throw cards';
   $('liarBtn').disabled=!(mine&&S.last&&S.last.by!==0);
-  $('chip').innerHTML=S.table?`Round ${S.round} \u00b7 Table: <b>${NAME[S.table]}</b>${NET.table&&NET.code?` \u00b7 Code <b>${esc(NET.code)}</b>`:''}`:'';
+  $('chip').innerHTML=S.table?`Round ${S.round} · Table: <b>${NAME[S.table]}</b>${NET.table&&NET.code?` · Code <b>${esc(NET.code)}</b>`:''}`:'';
   if(P[0]&&seated&&cast[0])$('me').innerHTML=`<b>${esc(NET.table?P[0].name:cast[0].name)}</b> <span class="dots">${dots(P[0].pulls)}</span>`;
 }
 function tagsUpdate(now){
@@ -371,71 +422,80 @@ function tagsUpdate(now){
     t.style.display='';
     const rx=(v.x+1)/2*innerWidth,x=clamp(rx,70,innerWidth-70),y=clamp((1-v.y)/2*innerHeight,innerWidth<600?150:120,innerHeight-200);t.dataset.edge=rx<40?'l':rx>innerWidth-40?'r':'';
     t.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
-    t.querySelector('b').textContent=p.name;t.querySelector('small').textContent=cast[l].kind+(p.ai?'':' \u00b7 player');
-    t.querySelector('.info').textContent=p.alive?`${p.count} card${p.count===1?'':'s'} \u00b7 ${dots(p.pulls)}`:'out';
+    t.querySelector('b').textContent=p.name;t.querySelector('small').textContent=cast[l].kind+(p.ai?'':' · player');
+    t.querySelector('.info').textContent=!p.alive?'out':p.away?'reconnecting…':`${p.count} card${p.count===1?'':'s'} · ${dots(p.pulls)}`;
     const b=t.querySelector('.bub'),txt=p.alive&&p.bubble&&now<p.bubbleT?p.bubble:'';if(b.textContent!==txt)b.textContent=txt;
     b.classList.toggle('liar',/Liar|Lies/.test(txt));t.classList.toggle('turn',p.alive&&S.focus===l);t.classList.toggle('dead',!p.alive);
   }
+  const tl=S.turnEnd?Math.max(0,Math.ceil((S.turnEnd-now)/1000)):0;$('timer').hidden=!tl;if(tl)$('timer').textContent=`${tl}s`;
 }
 
 /* ---------- camera and hand ---------- */
 const tmpO=new THREE.Object3D(),tv=new THREE.Vector3(),tv2=new THREE.Vector3();
 function seatBase(){return cam.aspect<1?new THREE.Vector3(0,1.4,1.88):new THREE.Vector3(0,1.3,1.74)}
+function handGeom(){const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect;return{d,vh,vw}}
+function handSlot(k,n){const{d,vh,vw}=handGeom(),reserve=((innerWidth<600?172:128)/innerHeight)*vh,sp=n>1?Math.min(.064,(vw*.8-CARD_W)/(n-1)):0,o=k-(n-1)/2;
+  return new THREE.Vector3(o*sp,-vh/2+reserve+CARD_H*.5-o*o*.004,-d+k*.0015)}
+const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
   if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.18,.28);cam.lookAt(0,1.0,1.55);return}
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
   const base=seatBase();
-  if(now-CAM.userT>3500){
+  if(FINE){
+    // look where the mouse points; hold still while picking cards
+    if(!CAM.overHand&&!trig.on){CAM.yawT=-clamp(deadzone(CAM.px),-1,1)*1.0;CAM.pitchT=clamp(CAM.py*.5,-.18,.22)}
+  }else if(now-CAM.userT>4000){
     let fy=0;const f=S.focus;
     if(typeof f==='number'&&f>0){fy=Math.atan2(-(SEAT[f][0]-base.x),-(SEAT[f][1]-base.z));fy*=cam.aspect<1.25?.95:.3}
-    const ka=1-Math.exp(-dt*2.6);CAM.yawT+=(fy-CAM.yawT)*ka;CAM.pitchT+=(0-CAM.pitchT)*ka;
+    const ka=1-Math.exp(-dt*2.2);CAM.yawT+=(fy-CAM.yawT)*ka;CAM.pitchT+=(0-CAM.pitchT)*ka;
   }
-  const kc=1-Math.exp(-dt*6);CAM.yaw+=(CAM.yawT-CAM.yaw)*kc;CAM.pitch+=(CAM.pitchT-CAM.pitch)*kc;CAM.roll+=(CAM.rollT-CAM.roll)*kc*.7;
+  const kc=1-Math.exp(-dt*5);CAM.yaw+=(CAM.yawT-CAM.yaw)*kc;CAM.pitch+=(CAM.pitchT-CAM.pitch)*kc;CAM.roll+=(CAM.rollT-CAM.roll)*kc*.7;
   const p0=Math.atan2(.85-base.y,base.z);
-  tmpO.position.copy(base);tmpO.rotation.set(p0-CAM.pitch-CAM.py*.08,CAM.yaw-CAM.px*.12,CAM.roll,'YXZ');
+  tmpO.position.copy(base);tmpO.position.y+=Math.sin(t*.9)*.003;tmpO.rotation.set(p0-CAM.pitch,CAM.yaw,CAM.roll,'YXZ');
   if(shake>.0005){tmpO.position.x+=(Math.random()-.5)*shake;tmpO.position.y+=(Math.random()-.5)*shake;shake*=.9}
   if(CAM.blend<1&&CAM.from){const k=ease(CAM.blend);cam.position.lerpVectors(CAM.from.p,tmpO.position,k);cam.quaternion.copy(CAM.from.q).slerp(tmpO.quaternion,k)}
   else{cam.position.copy(tmpO.position);cam.quaternion.copy(tmpO.quaternion)}
 }
-function handUpdate(){
-  const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect,n=hand.length;
-  const reserve=((innerWidth<600?172:128)/innerHeight)*vh,sp=n>1?Math.min(.064,(vw*.8-CARD_W)/(n-1)):0,baseY=-vh/2+reserve+CARD_H*.5;
-  hand.forEach((m,k)=>{const o=k-(n-1)/2,sel=m.userData.sel,hov=m===hover&&S.phase==='you'&&!S.mustCall;
-    m.position.x+=(o*sp-m.position.x)*.2;m.position.y+=(baseY-o*o*.004+(sel?.035:0)+(hov?.012:0)-m.position.y)*.2;m.position.z=-d+k*.0015+(sel?.01:0);
-    m.rotation.z+=(-o*.07-m.rotation.z)*.2;const gl=m.userData.glow;gl.material.opacity+=((sel?.9:0)-gl.material.opacity)*.25});
+function handUpdate(dt){
+  const n=hand.length,kk=1-Math.exp(-dt*14),{d}=handGeom();let first=null,last=null;
+  hand.forEach((m,k)=>{if(!m.visible)return;const s=handSlot(k,n),o=k-(n-1)/2,sel=m.userData.sel,hov=m===hover&&S.phase==='you'&&!S.mustCall;
+    first=first||s;last=s;
+    m.position.x+=(s.x-m.position.x)*kk;m.position.y+=(s.y+(sel?.035:0)+(hov?.014:0)-m.position.y)*kk;m.position.z=s.z+(sel?.01:0);
+    m.rotation.z+=(-o*.07-m.rotation.z)*kk;const gl=m.userData.glow;gl.material.opacity+=((sel?.9:0)-gl.material.opacity)*kk});
   if(!paws)return;
   const show=mode==='seat'&&P[0]&&P[0].alive;
-  paws.L.visible=show&&handG.visible&&n>0;paws.R.visible=show&&(n>0||S.youGun!=null);
-  const ex=n?((n-1)/2)*sp+.05:.1;
-  paws.L.position.lerp(tv.set(-ex-.02,baseY-.085,-d+.03),.2);
+  paws.L.visible=show&&handG.visible&&!!first;paws.R.visible=show&&(!!first||S.youGun!=null);
+  const by=first?first.y:-.3;
+  if(first)paws.L.position.lerp(tv.set(first.x-.07,by-.085,-d+.03),kk);
   if(S.youGun!=null){const k=S.youGun,hw=.24*Math.tan(cam.fov*Math.PI/360)*cam.aspect,gx=Math.min(.2,hw*.82);
     const sway=trig.on?Math.sin(performance.now()/140)*.004*(1+(trig.t0?2:0)):0;
     const lp=tv2.set(lerp(gx+.08,gx,k)+sway,lerp(-.4,-.05,k)+sway*.6,lerp(-.45,-.24,k));paws.R.position.copy(lp).add(tv.set(.01,-.05,.02));
     GUN[0].position.copy(cam.localToWorld(lp.clone()));GUN[0].lookAt(cam.localToWorld(tv.set(-.07,.03,.06)))}
-  else paws.R.position.lerp(tv.set(ex+.02,baseY-.085,-d+.03),.2);
+  else if(last)paws.R.position.lerp(tv.set(last.x+.07,by-.085,-d+.03),kk);
 }
 
 /* ---------- frame ---------- */
 function fit(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);composer.setSize(w,h);bloom.resolution.set(w/2,h/2);
   cam.aspect=w/h;cam.fov=cam.aspect<1?72:58;cam.updateProjectionMatrix()}
 addEventListener('resize',fit);fit();
-let last=performance.now();
+let last=performance.now(),slowT=0,pr=R.getPixelRatio();
 function frame(now){
   requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  // keep it smooth: lower the render resolution a step if frames stay slow
+  slowT=dt>.026?slowT+dt:Math.max(0,slowT-dt*.5);if(slowT>2&&pr>1){pr=Math.max(1,pr-.25);R.setPixelRatio(pr);composer.setPixelRatio&&composer.setPixelRatio(pr);fit();slowT=0}
   runAnims(now);sceneUpdate(t,dt);cameraUpdate(t,dt,now);
-  const fpos=new THREE.Vector3();
   for(let l=0;l<4;l++){const c=C[l];if(!c)continue;const f=S.focus;let tp;
-    if(f==='pile'||f===l)tp=fpos.set(0,TABLE_Y,.15);else if(typeof f==='number'&&C[f])tp=headPos(C[f],fpos.clone());else tp=cam.position.clone();
+    if(f==='pile'||f===l)tp=tv.set(0,TABLE_Y,.15);else if(typeof f==='number'&&C[f])tp=headPos(C[f],tv);else tp=tv.copy(cam.position);
     charUpdate(c,t,dt,tp)}
   if(preview)charUpdate(preview,t,dt,cam.position);
-  handUpdate();
+  handUpdate(dt);
   grade.uniforms.time.value=t;grade.uniforms.danger.value+=((S.danger||0)-grade.uniforms.danger.value)*.1;grade.uniforms.flash.value*=.88;
   composer.render();tagsUpdate(now);
 }
 
 /* ---------- boot ---------- */
 const fontsReady=document.fonts?Promise.race([document.fonts.load("66px 'Pirata One'"),sleep(2500)]):Promise.resolve();
-fontsReady.then(()=>{for(const k in CTEX){CTEX[k].dispose();delete CTEX[k]}}).catch(()=>{}).then(()=>{
+fontsReady.then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
   showPick(0);panel('pickCard');$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
 });

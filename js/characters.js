@@ -178,7 +178,7 @@ const HATS={
 function buildChar(sp){
   const c={sp,root:new THREE.Group(),eyes:[],brows:[],jaw:new THREE.Group(),phase:Math.random()*6,pouch:null,
     a:{blink:2+Math.random()*3,blinking:0,talk:0,tell:0,tellType:null,lean:0,leanT:0,raise:0,flinch:0,laugh:0,dead:false,
-       mood:'neutral',moodT:0,idle:3+Math.random()*4,idleType:null,idleT:0,lid:-.4,brow:0,browY:0,pup:1}};
+       reach:0,mood:'neutral',moodT:0,idle:3+Math.random()*4,idleType:null,idleT:0,lid:-.4,brow:0,browY:0,pup:1}};
   const fur=sp.id==='toad'?rimify(M('#ffffff',{map:skinTex(sp.fur,'#3d5a1c'),roughness:.4,envMapIntensity:.4}),.14):furMat(sp.fur,sp.furRough);
   const coat=clothMat(sp.coat),coatDk=clothMat(new THREE.Color(sp.coat).multiplyScalar(.6).getStyle());
   const acc=M(sp.accent,{metalness:.6,roughness:.35,envMapIntensity:.6});
@@ -207,7 +207,8 @@ function buildChar(sp){
 function pose(c,k){
   const L=c.armL,Rr=c.armR,a=c.a,rub=a.idleType==='rub'&&a.idleT>0?Math.sin(performance.now()/90)*.08:0;
   L.sh.rotation.set(ARM_REST.x+rub,ARM_REST.y,0);L.el.rotation.x=ARM_REST.e-rub;
-  Rr.sh.rotation.set(lerp(ARM_REST.x-rub,ARM_RAISE.x,k),lerp(-ARM_REST.y,ARM_RAISE.y,k),lerp(0,-.35,k));Rr.el.rotation.x=lerp(ARM_REST.e+rub,ARM_RAISE.e,k);
+  const rc=a.reach||0,rx=lerp(ARM_REST.x-rub,-1.35,rc),ry=lerp(-ARM_REST.y,-.05,rc),re=lerp(ARM_REST.e+rub,-.25,rc);
+  Rr.sh.rotation.set(lerp(rx,ARM_RAISE.x,k),lerp(ry,ARM_RAISE.y,k),lerp(0,-.35,k));Rr.el.rotation.x=lerp(re,ARM_RAISE.e,k);
 }
 function setMood(c,m,sec){if(!c||c.a.dead)return;c.a.mood=m;c.a.moodT=sec||2.5}
 const MOODS={
