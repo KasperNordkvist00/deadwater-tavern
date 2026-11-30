@@ -314,7 +314,7 @@ async function youShot(dead){
   if(dead){
     sBang();grade.uniforms.flash.value=1;shake=.06;await sleep(160);S.youGun=null;GUN[0].position.copy(GUN_HOME[0].p);GUN[0].quaternion.copy(GUN_HOME[0].q);
     await tween(1300,k=>grade.uniforms.fade.value=k);
-    hand.forEach(m=>handG.remove(m));hand=[];P[0].hand=[];mode='spectate';S.danger=0;CAM.rollT=0;CAM.roll=0;if(paws)paws.L.visible=paws.R.visible=false;
+    hand.forEach(m=>handG.remove(m));hand=[];P[0].hand=[];mode='spectate';cam.position.set(Math.sin(CAM.orbit)*2.7,2.25,Math.cos(CAM.orbit)*2.7);cam.lookAt(0,.9,0);S.danger=0;CAM.rollT=0;CAM.roll=0;if(paws)paws.L.visible=paws.R.visible=false;
     $('hud').classList.add('spect');await tween(1200,k=>grade.uniforms.fade.value=1-k);
   }else{
     sClick();shake=.012;await sleep(650);
@@ -486,7 +486,7 @@ function handUpdate(dt){
   if(first)paws.L.position.set(pv.x,pv.y,pv.z+.0045);
   if(S.youGun!=null){const k=S.youGun,hw=.24*Math.tan(cam.fov*Math.PI/360)*cam.aspect,gx=Math.min(.2,hw*.82);
     const sway=trig.on?Math.sin(performance.now()/140)*.004*(1+(trig.t0?2:0)):0;
-    const lp=tv2.set(lerp(gx+.08,gx,k)+sway,lerp(-.4,-.05,k)+sway*.6,lerp(-.45,-.24,k));paws.R.position.copy(lp).add(tv.set(.01,-.05,.02));
+    const lp=tv2.set(lerp(gx+.08,gx,k)+sway,lerp(-.4,-.05,k)+sway*.6,lerp(-.45,-.24,k));paws.R.position.copy(lp).add(tv.set(.03,-.07,.04));
     GUN[0].position.copy(cam.localToWorld(lp.clone()));GUN[0].lookAt(cam.localToWorld(tv.set(-.07,.03,.06)))}
 
 }
