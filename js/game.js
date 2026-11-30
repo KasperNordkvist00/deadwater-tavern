@@ -11,7 +11,7 @@ const GUN_HOME=SEAT.map((s,i)=>{const o=new THREE.Object3D();o.position.set(s[0]
   const d=new THREE.Object3D();d.position.copy(p);d.lookAt(t);d.rotateZ(Math.PI/2);return{p,q:d.quaternion.clone()}});
 GUN.forEach((g,i)=>{g.position.copy(GUN_HOME[i].p);g.quaternion.copy(GUN_HOME[i].q)});
 scene.add(box(.17,.03,.07,MAT.brass,0,TABLE_Y+.015,-.12));
-const tableCard=cardMesh('crown');tableCard.scale.setScalar(1.25);tableCard.position.set(0,TABLE_Y+.1,-.12);tableCard.rotation.x=-.12;tableCard.visible=false;scene.add(tableCard);
+const tableCard=cardMesh('king');tableCard.scale.setScalar(1.25);tableCard.position.set(0,TABLE_Y+.1,-.12);tableCard.rotation.x=-.12;tableCard.visible=false;scene.add(tableCard);
 const DECK_POS=new THREE.Vector3(.2,TABLE_Y+.002,-.05);
 const deck=makeDeck();deck.position.copy(DECK_POS);deck.rotation.y=.3;deck.visible=false;scene.add(deck);
 const fp=new THREE.Group();cam.add(fp);const handG=new THREE.Group();fp.add(handG);
@@ -22,7 +22,7 @@ let P=[null,null,null,null],S={pile:[]},hand=[],C=[null,null,null,null],cast=[],
 let mySeat=0,seated=true,N=4,POS=[0,1,2,3],Q=[],qBusy=false,beatT=null,lobbyNick='';
 const FINE=matchMedia('(hover:hover) and (pointer:fine)').matches;
 const CAM={yaw:0,pitch:0,yawT:0,pitchT:0,roll:0,rollT:0,userT:-1e9,blend:1,from:null,px:0,py:0,orbit:0,overHand:false};
-const isTrue=c=>c===S.table||c==='wild';
+const isTrue=c=>c===S.table||c==='joker';
 const li=g=>POS[((g-mySeat)%N+N)%N];
 const gi=pos=>{const r=POS.indexOf(pos);return r<0?-1:(r+mySeat)%N};
 const me0=l=>l===0&&seated;
@@ -37,7 +37,7 @@ function seatsNow(){return ENG.on?pubSeats():(CL.seats||[])}
 const TELLS={look:'glances away',blink:'blinks fast',shake:'fidgets'};
 function showPick(i){
   pick=(i+ROSTER.length)%ROSTER.length;const sp=ROSTER[pick];
-  if(preview)scene.remove(preview.root);preview=buildChar(sp);placeChar(preview,SEAT[0]);preview.a.talk=.7;
+  if(preview)scene.remove(preview.root);preview=buildChar(dressed(sp,myCos()));placeChar(preview,SEAT[0]);preview.a.talk=.7;
   $('pName').textContent=sp.name;$('pKind').textContent=sp.kind;$('pBlurb').textContent=sp.blurb;
   $('pTell').textContent=`Tell when bluffing: ${TELLS[sp.tell]}`;
   $('pDots').innerHTML=ROSTER.map((_,k)=>`<i class="${k===pick?'on':''}"></i>`).join('');
@@ -61,7 +61,7 @@ async function enterLobby(code,host){
   lobbyNick=cleanText($('nick').value,16)||ROSTER[pick].name;$('netMsg').textContent='Joining…';$('create').disabled=$('join').disabled=true;
   try{await netJoin(code,host,lobbyNick,ROSTER[pick].id)}catch(e){$('netMsg').textContent=e.message==='offline'?'Online play is not available here.':'Could not connect. Check your internet and try again.';$('create').disabled=$('join').disabled=false;return}
   $('create').disabled=$('join').disabled=false;
-  $('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');renderLobby();
+  $('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');netSet({cos:myCos(),stake:host?stake:0});renderLobby();
 }
 function renderLobby(){
   if($('lobby').hidden||!NET.table)return;
@@ -72,6 +72,7 @@ function renderLobby(){
   $('lobbyStart').hidden=!host;$('botRow').hidden=!host;$('lobbyWait').hidden=host;
   const humans=Math.min(4,ps.length);$('lobbyStart').disabled=host&&!bots&&humans<2;
   $('lobbyWait').textContent=netHost()?'Waiting for the host to deal…':'Waiting for the host…';
+  const hs=host?stake:Math.max(0,(netHost()&&netHost().presence.stake)|0);$('lobbyStake').textContent=hs?`Stake: ${hs} coins each. The winner takes the pot.`:'Friendly game: no stake.';
   $('lobbyNote').textContent=ps.length>4?`${ps.length-4} more will watch until a seat frees up.`:host&&!bots&&humans<2?'Without bots you need at least one friend at the table.':'';
 }
 $('lobbyBots').onchange=renderLobby;
@@ -79,16 +80,17 @@ $('lobbyStart').onclick=()=>{audio();hostStart()};
 $('lobbyLeave').onclick=async()=>{await netLeave();panel('pickCard')};
 function hostStart(){
   const ps=netPeerList(),others=ps.filter(p=>!(p.isMe&&p.sameTab)&&p.presence.role!=='host').slice(0,3),bots=$('lobbyBots').checked;
-  const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,pid:PID}];
-  others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||'')}));
+  const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,pid:PID,cos:myCos()}];
+  const cosOf=c=>c&&typeof c==='object'?{c:String(c.c||'').slice(0,7),h:String(c.h||'').slice(0,12),g:String(c.g||'').slice(0,7)}:null;
+  others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||''),cos:cosOf(p.presence.cos)}));
   if(bots||seats.length<2){const used=new Set(seats.map(s=>s.sp)),pool=ROSTER.filter(r=>!used.has(r.id)).sort(()=>Math.random()-.5);
     while(seats.length<4){const r=pool.shift()||ROSTER[rnd(6)];seats.push({kind:'ai',name:r.name,sp:r.id})}}
-  enterGame();engRun(seats,{online:true});
+  enterGame();engRun(seats,{online:true,stake});
 }
 function startSolo(){
   if(NET.table)netLeave();
   const you=ROSTER[pick],others=ROSTER.filter((_,k)=>k!==pick).sort(()=>Math.random()-.5).slice(0,3);
-  enterGame();engRun([{kind:'human',name:'You',sp:you.id,pid:PID},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false});
+  enterGame();engRun([{kind:'human',name:'You',sp:you.id,pid:PID,cos:myCos()},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false,stake});
 }
 function enterGame(){
   if(preview){scene.remove(preview.root);preview=null}
@@ -115,7 +117,7 @@ async function onHostState(st,hpk){
     // joining mid-game: start from this round's deal instead of replaying everything
     const deal=[...st.log].reverse().find(e=>e&&e.t==='deal');CL.lastEv=st.log.length&&st.log[0].id!==1?(deal?deal.id-1:st.log[st.log.length-1].id):0;
     if(mode==='select')enterGame();if(CL.lastEv>0||!st.log.length)consume({t:'start'})}
-  CL.seats=st.seats;
+  CL.seats=st.seats;CL.stake=Math.max(0,Math.min(1000,st.b|0));
   const mine=st.h&&st.h[PID];
   // only open a hand sealed for this page's current key (after a reconnect the host re-seals it)
   if(mine&&mine.k===NET.pkB64.slice(-12)&&mine.x!==CL.hx){try{const txt=await unseal(CL.hostPk,mine.x);if(mine.x!==CL.hx){CL.hx=mine.x;CL.hv=Math.max(CL.hv,mine.v);CL.hand=[...txt].map(c=>DECODE[c]).filter(Boolean);CL.waiters.splice(0).forEach(f=>f())}}catch(e){console.error(e)}}
@@ -168,13 +170,14 @@ const HANDLERS={
     N=ss.length;POS=LAYOUTS[N];
     if(ENG.on){mySeat=ENG.local;seated=true}else{const k=ss.findIndex(s=>s.p&&s.p===PID);seated=k>=0;mySeat=seated?k:0}
     cast=[null,null,null,null];P=[null,null,null,null];
-    for(let g=0;g<N;g++){const l=li(g),s=ss[g];cast[l]=spInfo(validSp(s.s));P[l]={name:cleanText(s.n)||'Sailor',alive:true,count:0,pulls:0,bubble:'',bubbleT:0,hand:[],ai:!!s.k,away:false}}
+    for(let g=0;g<N;g++){const l=li(g),s=ss[g];cast[l]=dressed(spInfo(validSp(s.s)),s.x&&typeof s.x==='object'?s.x:null);P[l]={name:cleanText(s.n)||'Sailor',alive:true,count:0,pulls:0,bubble:'',bubbleT:0,hand:[],ai:!!s.k,away:false}}
     for(let l=0;l<4;l++){if(C[l]){scene.remove(C[l].root);C[l]=null}GUN[l].visible=!!P[l];
       if(P[l]&&(l>0||!seated)){C[l]=buildChar(cast[l]);placeChar(C[l],SEAT[l]);C[l].gun=GUN[l]}}
     if(paws)fp.remove(paws.L,paws.R);paws=null;if(seated){paws=buildPaws(cast[0]);fp.add(paws.L,paws.R)}
-    for(let i=0;i<4;i++){GUN[i].position.copy(GUN_HOME[i].p);GUN[i].quaternion.copy(GUN_HOME[i].q)}
+    for(let i=0;i<4;i++){GUN[i].position.copy(GUN_HOME[i].p);GUN[i].quaternion.copy(GUN_HOME[i].q);gunFinish(GUN[i],cast[i]?cast[i].gun:'')}
     clearPile();hand.forEach(m=>handG.remove(m));hand=[];stopBeats();hideTrigger();setTension(false);deck.visible=false;
-    S={pile:[],last:null,phase:'',table:null,round:0,focus:null,danger:0,youGun:null,turn:null,turnEnd:0};
+    const stk=ENG.on?ENG.stake:(CL.stake|0);const paid=seated?payStake(stk):0;
+    S={pile:[],last:null,phase:'',table:null,round:0,focus:null,danger:0,youGun:null,turn:null,turnEnd:0,paid,pot:stk*N};
     CAM.rollT=0;grade.uniforms.fade.value=0;handG.visible=true;tableCard.visible=false;
     if(mode!=='select')mode=seated?'seat':'spectate';
     $('hud').classList.toggle('spect',!seated);$('ov').hidden=true;$('newGame').hidden=!ENG.on;
@@ -182,7 +185,7 @@ const HANDLERS={
     try{R.compile(scene,cam)}catch(e){}
   },
   async deal(ev){
-    S.round=ev.r|0;S.table=RANKS.includes(ev.tb)?ev.tb:'crown';S.last=null;S.turn=null;S.phase='';clearPile();
+    S.round=ev.r|0;S.table=RANKS.includes(ev.tb)?ev.tb:'king';S.last=null;S.turn=null;S.phase='';clearPile();
     live().forEach(l=>{P[l].count=0;P[l].bubble='';updFan(l)});
     setTableCard(S.table);
     say(`Round ${S.round}. The table card is <em>${NAME[S.table]}</em>.`);refresh();
@@ -243,7 +246,7 @@ const HANDLERS={
   },
   async rev(ev){
     if(!S.last)return;const t=li(ev.s),lie=!!ev.l,cards=Array.isArray(ev.c)?ev.c:[];
-    S.last.meshes.forEach((m,k)=>setCardFace(m,RANKS.includes(cards[k])||cards[k]==='wild'?cards[k]:'wild',false));
+    S.last.meshes.forEach((m,k)=>setCardFace(m,RANKS.includes(cards[k])||cards[k]==='joker'?cards[k]:'joker',false));
     await flipUp();await reveal();
     S.last.meshes.forEach(m=>{if(!isTrue(m.userData.rank))setCardFace(m,m.userData.rank,true)});
     const caller=S.turn;
@@ -271,7 +274,8 @@ const HANDLERS={
     const l=li(ev.w),won=me0(l),w=P[l];if(!w)return;S.phase='';S.focus=l;refresh();
     if(C[l]&&!won){C[l].a.laugh=2;setMood(C[l],'happy',6)}won?sSting():sDoom();
     await qs(1200);
-    const head=won?`<h2>Last one standing</h2><p>The tavern goes quiet. The pot is yours.</p>`:`<h2 class="red">${esc(w.name)} wins</h2><p>${esc(w.name)} the ${esc(cast[l].kind)} takes the pot.</p>`;
+    const money=seated?`<p class="gold">${esc(settleGame(won,S.pot||0,S.paid||0))}</p>`:'';
+    const head=(won?`<h2>Last one standing</h2><p>The tavern goes quiet. The pot is yours.</p>`:`<h2 class="red">${esc(w.name)} wins</h2><p>${esc(w.name)} the ${esc(cast[l].kind)} takes the pot.</p>`)+money;
     if(ENG.on&&!ENG.online)overlay(head,[['Play again','play',()=>startSolo()],['Change character','ghost2',()=>backToSelect()]]);
     else if(ENG.on)overlay(head,[['Deal again','play',()=>hostStart()],['Back to the lobby','ghost2',()=>backToSelect()]]);
     else overlay(head+`<p>Waiting for the host to deal again…</p>`,[['Leave the table','ghost2',async()=>{await netLeave();backToSelect()}]]);
@@ -380,6 +384,9 @@ for(const k of['music','sfx','amb']){const el=$('v-'+k);el.value=Math.round(AUD.
 $('v-mute').checked=AUD.muted;$('v-mute').onchange=()=>{audio();setMuted($('v-mute').checked)};
 $('sndClose').onclick=()=>{$('snd').hidden=true};
 $('helpBtn').onclick=()=>{$('help').hidden=false};
+$('shopBtn').onclick=()=>{audio();openShop()};$('shopClose').onclick=()=>{$('shop').hidden=true};
+$('boardBtn').onclick=()=>{audio();openBoard()};$('boardClose').onclick=()=>{$('board').hidden=true};
+$('boardSave').onclick=()=>{const n=cleanText($('boardName').value,16);if(n.length<2)return;WALLET.name=n;saveWallet();submitScore();setTimeout(openBoard,600)};
 $('helpClose').onclick=()=>{$('help').hidden=true};
 $('emotes').innerHTML=EMOTES.map(([t],k)=>`<button class="emo" data-k="${k}">${t}</button>`).join('');
 let emoteT=0;
@@ -389,7 +396,7 @@ function emote(k){
   if(ENG.on)engEmoteReact(mySeat,k);
   if(NET.table){NET.emoSeq++;netSet({emo:{seq:NET.emoSeq,k}})}
 }
-$('emotes').addEventListener('click',e=>{const b=e.target.closest('.emo');if(b)emote(+b.dataset.k)});
+$('emotes').remove();
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
   if(k===' '&&trig.on){e.preventDefault();if(!trig.t0&&!e.repeat)trig.t0=performance.now();return}
@@ -397,7 +404,6 @@ addEventListener('keydown',e=>{
   if(k>='1'&&k<='5'){toggle(hand[+k-1]);return}
   if(k===' '||k==='enter'){e.preventDefault();doPlay()}
   if(k==='l')doLiar();
-  const ek='qwer'.indexOf(k);if(ek>=0)emote(ek);
   if(!FINE){if(k==='arrowleft'||k==='a'){CAM.yawT=clamp(CAM.yawT+.45,-1.15,1.15);CAM.userT=performance.now()}if(k==='arrowright'||k==='d'){CAM.yawT=clamp(CAM.yawT-.45,-1.15,1.15);CAM.userT=performance.now()}}
   if(k==='m'){audio();setMuted(!AUD.muted);$('v-mute').checked=AUD.muted}
   if(k==='h'||k==='?')$('help').hidden=!$('help').hidden;
@@ -435,8 +441,10 @@ function tagsUpdate(now){
 const tmpO=new THREE.Object3D(),tv=new THREE.Vector3(),tv2=new THREE.Vector3();
 function seatBase(){return cam.aspect<1?new THREE.Vector3(0,1.4,1.88):new THREE.Vector3(0,1.3,1.74)}
 function handGeom(){const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect;return{d,vh,vw}}
-function handSlot(k,n){const{d,vh,vw}=handGeom(),reserve=((innerWidth<600?172:128)/innerHeight)*vh,sp=n>1?Math.min(.064,(vw*.8-CARD_W)/(n-1)):0,o=k-(n-1)/2;
-  return new THREE.Vector3(o*sp,-vh/2+reserve+CARD_H*.5-o*o*.004,-d+k*.0015)}
+// your cards fan out from a pivot in your left paw, like a real one-handed fan
+function handPivot(){const{d,vh}=handGeom(),reserve=((innerWidth<600?150:110)/innerHeight)*vh;return new THREE.Vector3(0,-vh/2+reserve+.01,-d)}
+function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.2:.24),R=.1;
+  const v=new THREE.Vector3(p.x+Math.sin(th)*R,p.y+Math.cos(th)*R,p.z+k*.0015);v.rz=-th;v.th=th;return v}
 const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
   if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.18,.28);cam.lookAt(0,1.0,1.55);return}
@@ -460,20 +468,20 @@ function cameraUpdate(t,dt,now){
 }
 function handUpdate(dt){
   const n=hand.length,kk=1-Math.exp(-dt*14),{d}=handGeom();let first=null,last=null;
-  hand.forEach((m,k)=>{if(!m.visible)return;const s=handSlot(k,n),o=k-(n-1)/2,sel=m.userData.sel,hov=m===hover&&S.phase==='you'&&!S.mustCall;
+  hand.forEach((m,k)=>{if(!m.visible)return;const s=handSlot(k,n),sel=m.userData.sel,hov=m===hover&&S.phase==='you'&&!S.mustCall,lift=(sel?.035:0)+(hov?.014:0);
     first=first||s;last=s;
-    m.position.x+=(s.x-m.position.x)*kk;m.position.y+=(s.y+(sel?.035:0)+(hov?.014:0)-m.position.y)*kk;m.position.z=s.z+(sel?.01:0);
-    m.rotation.z+=(-o*.07-m.rotation.z)*kk;const gl=m.userData.glow;gl.material.opacity+=((sel?.9:0)-gl.material.opacity)*kk});
+    m.position.x+=(s.x+Math.sin(s.th)*lift-m.position.x)*kk;m.position.y+=(s.y+Math.cos(s.th)*lift-m.position.y)*kk;m.position.z=s.z+(sel?.01:0);
+    m.rotation.z+=(s.rz-m.rotation.z)*kk;const gl=m.userData.glow;gl.material.opacity+=((sel?.9:0)-gl.material.opacity)*kk});
   if(!paws)return;
   const show=mode==='seat'&&P[0]&&P[0].alive;
-  paws.L.visible=show&&handG.visible&&!!first;paws.R.visible=show&&(!!first||S.youGun!=null);
-  const by=first?first.y:-.3;
-  if(first)paws.L.position.lerp(tv.set(first.x-.07,by-.085,-d+.03),kk);
+  paws.L.visible=show&&handG.visible&&!!first;paws.R.visible=show&&S.youGun!=null;
+  const pv=handPivot();
+  if(first)paws.L.position.lerp(tv.set(pv.x-.012,pv.y-.035,pv.z+.02),kk);
   if(S.youGun!=null){const k=S.youGun,hw=.24*Math.tan(cam.fov*Math.PI/360)*cam.aspect,gx=Math.min(.2,hw*.82);
     const sway=trig.on?Math.sin(performance.now()/140)*.004*(1+(trig.t0?2:0)):0;
     const lp=tv2.set(lerp(gx+.08,gx,k)+sway,lerp(-.4,-.05,k)+sway*.6,lerp(-.45,-.24,k));paws.R.position.copy(lp).add(tv.set(.01,-.05,.02));
     GUN[0].position.copy(cam.localToWorld(lp.clone()));GUN[0].lookAt(cam.localToWorld(tv.set(-.07,.03,.06)))}
-  else if(last)paws.R.position.lerp(tv.set(last.x+.07,by-.085,-d+.03),kk);
+
 }
 
 /* ---------- frame ---------- */
@@ -498,6 +506,6 @@ function frame(now){
 /* ---------- boot ---------- */
 const fontsReady=document.fonts?Promise.race([document.fonts.load("66px 'Pirata One'"),sleep(2500)]):Promise.resolve();
 fontsReady.then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
-  showPick(0);panel('pickCard');$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
+  renderCoins();showPick(0);panel('pickCard');$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
   prewarmChars(ROSTER.slice(1));
 });

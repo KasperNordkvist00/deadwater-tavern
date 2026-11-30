@@ -14,16 +14,16 @@ const LINES={
 const EMOTES=[['Trust me.','trust'],['Ha!','laugh'],['Hmm…','hmm'],["You're bluffing.",'bluff']];
 const ENG={on:false,online:false,gid:'',seats:[],local:0,round:0,table:null,last:null,claimed:0,log:[],ev:0,hv:0,sealed:{},wait:null,trust:0,run:0};
 const spInfo=sp=>ROSTER.find(r=>r.id===sp)||ROSTER[0];
-const eTrue=c=>c===ENG.table||c==='wild';
+const eTrue=c=>c===ENG.table||c==='joker';
 const pickLine=a=>a[rnd(a.length)];
-const CODE={crown:'c',skull:'s',anchor:'a',wild:'w'},DECODE={c:'crown',s:'skull',a:'anchor',w:'wild'};
+const CODE={jack:'j',queen:'q',king:'k',ace:'a',joker:'x'},DECODE={j:'jack',q:'queen',k:'king',a:'ace',x:'joker'};
 const TURN_MS=40000,AWAY_TURN_MS=12000,TRIGGER_MS=15000;
-function pubSeats(){return ENG.seats.map(s=>({p:s.pid||null,n:s.name,s:s.sp,a:s.alive?1:0,c:s.hand.length,u:s.pulls,k:s.kind==='ai'?1:0,w:s.away?1:0}))}
+function pubSeats(){return ENG.seats.map(s=>({p:s.pid||null,n:s.name,s:s.sp,a:s.alive?1:0,c:s.hand.length,u:s.pulls,k:s.kind==='ai'?1:0,w:s.away?1:0,x:s.cos||null}))}
 let pubT=null;
 function publish(){
   if(!ENG.online||pubT)return;
   pubT=setTimeout(()=>{pubT=null;if(!ENG.online)return;
-    const st={g:ENG.gid,seats:pubSeats(),log:ENG.log.slice(),h:ENG.sealed};let j=JSON.stringify(st);
+    const st={g:ENG.gid,b:ENG.stake,seats:pubSeats(),log:ENG.log.slice(),h:ENG.sealed};let j=JSON.stringify(st);
     while(j.length>3300&&st.log.length>1){st.log.shift();j=JSON.stringify(st)}
     netSet({st})},60);
 }
@@ -103,16 +103,16 @@ function engEmoteReact(g,k){
 /* ---------- the match ---------- */
 async function engRun(seats,opt){
   engStop();const run=ENG.run;
-  Object.assign(ENG,{on:true,online:!!(opt&&opt.online),local:0,gid:Math.random().toString(36).slice(2,8),log:[],ev:0,hv:0,sealed:{},round:0,last:null,claimed:0,trust:0,wait:null});
+  Object.assign(ENG,{on:true,online:!!(opt&&opt.online),stake:(opt&&opt.stake)|0,local:0,gid:Math.random().toString(36).slice(2,8),log:[],ev:0,hv:0,sealed:{},round:0,last:null,claimed:0,trust:0,wait:null});
   ENG.seats=seats.map(s=>Object.assign({},s,{alive:true,hand:[],pulls:0,bullet:1+rnd(6),away:false}));
   const n=ENG.seats.length,live=()=>run===ENG.run,alive=()=>ENG.seats.filter(s=>s.alive);
   engEmit({t:'start'});await sleep(2000);if(!live())return;
   let starter=rnd(n);
   while(alive().length>1){
-    const deck=[];RANKS.forEach(r=>{for(let k=0;k<6;k++)deck.push(r)});deck.push('wild','wild');
+    const deck=[];RANKS.forEach(r=>{for(let k=0;k<6;k++)deck.push(r)});deck.push('joker','joker');
     for(let k=deck.length-1;k>0;k--){const j=rnd(k+1);[deck[k],deck[j]]=[deck[j],deck[k]]}
     ENG.seats.forEach(s=>{s.hand=s.alive?deck.splice(0,5):[]});
-    ENG.round++;ENG.table=RANKS[rnd(3)];ENG.last=null;ENG.claimed=0;ENG.hv++;
+    ENG.round++;ENG.table=RANKS[rnd(RANKS.length)];ENG.last=null;ENG.claimed=0;ENG.hv++;
     await Promise.all(ENG.seats.map((s,i)=>sealHand(i)));if(!live())return;
     engEmit({t:'deal',r:ENG.round,tb:ENG.table,hv:ENG.hv});
     await sleep(1000+alive().length*5*DEAL_GAP+900);if(!live())return;
