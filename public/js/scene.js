@@ -197,8 +197,11 @@ function sceneUpdate(t,dt){
 }
 
 /* ---------- cards ---------- */
-const RANKS=['crown','skull','anchor'];
-const NAME={crown:'Crowns',skull:'Skulls',anchor:'Anchors',wild:'Wild'};
+const RANKS=['jack','queen','king','ace'];
+const NAME={jack:'Jacks',queen:'Queens',king:'Kings',ace:'Aces',joker:'Joker'};
+const LETTER={jack:'J',queen:'Q',king:'K',ace:'A',joker:'\u2605'};
+const EMBLEM={jack:'hook',queen:'rose',king:'crown',ace:'anchor',joker:'skull'};
+const INK={jack:'#1d3f66',queen:'#a3241c',king:'#1b1410',ace:'#1b1410',joker:'#a3241c'};
 function rr(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()}
 function dot(x,cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill()}
 function drawIcon(x,r,col){
@@ -206,6 +209,9 @@ function drawIcon(x,r,col){
   if(r==='crown'){x.fillStyle=col||'#c8901e';x.fill(P('M5 31 7 11l8 10 5-13 5 13 8-10 2 20Z'));x.fillStyle=col||'#8a5d10';x.fillRect(5,31,30,4);x.fillStyle='#b8322a';dot(x,20,24,2.5);dot(x,13,27,1.5);dot(x,27,27,1.5)}
   if(r==='skull'){x.fillStyle=col||'#2f2926';dot(x,20,17,12);rr(x,13,24,14,10,3);x.fill();x.fillStyle='#f4ecdb';dot(x,15.5,17,3.4);dot(x,24.5,17,3.4);x.beginPath();x.moveTo(20,20);x.lineTo(18.5,23);x.lineTo(21.5,23);x.fill();x.strokeStyle='#f4ecdb';x.lineWidth=1.5;x.stroke(P('M17 30v4M20 30v4M23 30v4'))}
   if(r==='anchor'){x.strokeStyle=col||'#1d4f7a';x.lineWidth=3.4;x.lineCap='round';x.beginPath();x.arc(20,7,3.5,0,Math.PI*2);x.stroke();x.stroke(P('M20 11v24M12 16h16M7 24q2 11 13 11 11 0 13-11'))}
+  if(r==='hook'){x.strokeStyle=col||'#3b4b5c';x.lineWidth=3.6;x.lineCap='round';x.stroke(P('M24 4v18a8 8 0 1 1-16 0v-3'));x.fillStyle=col||'#3b4b5c';dot(x,24,4,3);x.beginPath();x.moveTo(8,19);x.lineTo(4,24);x.lineTo(11,22);x.fill()}
+  if(r==='rose'){x.fillStyle='#3d6b2a';x.fill(P('M19 22h2v14h-2zM20 30q-8-1-9-6q7 0 9 6zM20 28q8-1 9-6q-7 0-9 6z'));x.fillStyle=col||'#b8322a';
+    for(let k=0;k<6;k++){const a=k/6*Math.PI*2;dot(x,20+Math.cos(a)*5,13+Math.sin(a)*5,5.2)}x.fillStyle='#7a1712';dot(x,20,13,4.2);x.fillStyle=col||'#c7443a';dot(x,20,13,2.2)}
   if(r==='wild'){x.fillStyle=col||'#b8322a';x.fill(P('M20 3l4.6 10.8L36 15l-8.6 7.6L30 34l-10-6-10 6 2.6-11.4L4 15l11.4-1.2Z'));x.fillStyle='#f4ecdb';dot(x,20,19,4.2);x.fillStyle='#1b1410';dot(x,20,19,2.2)}
 }
 const CTEX={};
@@ -214,18 +220,24 @@ function cardTex(r){
   return CTEX[r]=canvasTex(384,538,(x,w,h)=>{
     x.clearRect(0,0,w,h);rr(x,2,2,w-4,h-4,30);
     if(r==='back'){
-      x.fillStyle='#6a1712';x.fill();x.save();x.clip();x.strokeStyle='#531009';x.lineWidth=9;
+      const bc=(typeof cardBackColors==='function'&&cardBackColors())||['#6a1712','#531009','#d9a441'];
+      x.fillStyle=bc[0];x.fill();x.save();x.clip();x.strokeStyle=bc[1];x.lineWidth=9;
       for(let i=-h;i<w+h;i+=22){x.beginPath();x.moveTo(i,0);x.lineTo(i+h,h);x.stroke();x.beginPath();x.moveTo(i,h);x.lineTo(i+h,0);x.stroke()}
-      x.restore();x.lineWidth=8;x.strokeStyle='#d9a441';rr(x,4,4,w-8,h-8,28);x.stroke();rr(x,26,26,w-52,h-52,18);x.lineWidth=3;x.stroke();
-      x.fillStyle='#3a0c09';dot(x,w/2,h/2,82);x.lineWidth=5;x.beginPath();x.arc(w/2,h/2,82,0,7);x.stroke();
-      x.save();x.translate(w/2-66,h/2-66);x.scale(3.3,3.3);drawIcon(x,'anchor','#d9a441');x.restore();
+      x.restore();x.lineWidth=8;x.strokeStyle=bc[2];rr(x,4,4,w-8,h-8,28);x.stroke();rr(x,26,26,w-52,h-52,18);x.lineWidth=3;x.stroke();
+      x.fillStyle=bc[1];dot(x,w/2,h/2,82);x.lineWidth=5;x.beginPath();x.arc(w/2,h/2,82,0,7);x.stroke();
+      x.save();x.translate(w/2-66,h/2-66);x.scale(3.3,3.3);drawIcon(x,'anchor',bc[2]);x.restore();
     }else{
-      const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f8f1e1');g.addColorStop(1,'#e9dcc0');x.fillStyle=g;x.fill();
-      x.lineWidth=8;x.strokeStyle=r==='wild'?'#b8322a':'#c4ae80';x.stroke();rr(x,22,22,w-44,h-44,16);x.lineWidth=2;x.strokeStyle='#c4ae8088';x.stroke();
-      x.save();x.translate(62,92);x.scale(6.5,6.5);drawIcon(x,r);x.restore();
-      x.save();x.translate(26,26);x.scale(1.7,1.7);drawIcon(x,r);x.restore();
-      x.save();x.translate(w-26,h-26);x.rotate(Math.PI);x.scale(1.7,1.7);drawIcon(x,r);x.restore();
-      x.fillStyle='#1b1410';x.font="400 66px 'Pirata One', Georgia, serif";x.textAlign='center';x.fillText(NAME[r],w/2,h-76);
+      const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#fbf5e8');g.addColorStop(1,'#eadfc6');x.fillStyle=g;x.fill();
+      const ink=INK[r],em=EMBLEM[r];x.lineWidth=6;x.strokeStyle='#c4ae80';x.stroke();
+      rr(x,46,64,w-92,h-128,14);x.lineWidth=3;x.strokeStyle=r==='joker'?'#a3241c':'#b89a5e';x.stroke();rr(x,54,72,w-108,h-144,10);x.lineWidth=1.5;x.stroke();
+      // corner indices
+      const corner=()=>{x.fillStyle=ink;x.font="400 64px 'Pirata One', Georgia, serif";x.textAlign='center';x.fillText(LETTER[r],32,70);
+        x.save();x.translate(14,82);x.scale(.95,.95);drawIcon(x,em);x.restore()};
+      corner();x.save();x.translate(w,h);x.rotate(Math.PI);corner();x.restore();
+      // centre: emblem with the rank's big letter behind it
+      x.globalAlpha=.12;x.fillStyle=ink;x.font="400 300px 'Pirata One', Georgia, serif";x.textAlign='center';x.fillText(LETTER[r],w/2,h/2+100);x.globalAlpha=1;
+      x.save();x.translate(w/2-104,h/2-120);x.scale(5.2,5.2);drawIcon(x,em);if(r==='joker'){x.translate(0,-2);drawIcon(x,'wild','#e0b23c')}x.restore();
+      x.fillStyle=ink;x.font="400 46px 'Pirata One', Georgia, serif";x.fillText(r==='joker'?'Joker':NAME[r].slice(0,-1),w/2,h-96);
     }
   });
 }

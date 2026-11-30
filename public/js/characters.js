@@ -203,7 +203,7 @@ function bodyPart(sp){
     if(z>.12&&y>.26&&Math.abs(Math.abs(x)-(y-.26)*.5-.012)<.012)c=CD;
     if(y>.58)c=hex(sp.id==='crow'?sp.fur:sp.fur);
     return furGrain(x,y,z,c,.25)};
-  return part('body-'+sp.id,()=>sculpt(f,col,[-.34,-.06,-.24,.34,.73,.27],.0105),CLOTH);
+  return part('body-'+sp.id+sp.coat,()=>sculpt(f,col,[-.34,-.06,-.24,.34,.73,.27],.0105),CLOTH);
 }
 
 /* ---------- hands (hand space: wrist at origin, fingers toward -y, palm toward +z) ---------- */
@@ -374,7 +374,7 @@ function buildPaws(sp){
     inner.add(handPart(sp,s,true));
     const sl=sleeve(.32,.05,.06,coat);sl.rotation.x=Math.PI;inner.add(sl);
     const cuff=torus(.05,.014,acc,0,.012,0);cuff.rotation.x=Math.PI/2;inner.add(cuff);
-    handQ(new THREE.Vector3(-s*.35,1,0),new THREE.Vector3(0,0,1),inner.quaternion);g.scale.setScalar(.62);return g};
+    handQ(new THREE.Vector3(-s*.2,1,0),new THREE.Vector3(0,0,1),inner.quaternion);g.scale.setScalar(.58);return g};
   return{L:make(-1),R:make(1)};
 }
 // sculpting takes a moment per character; do it ahead of time, one part per frame
