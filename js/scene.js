@@ -11,10 +11,10 @@ const canvas=$('c');
 const R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 R.setPixelRatio(Math.min(devicePixelRatio||1,MOBILE?1.5:2));
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x070403);
-scene.fog=new THREE.FogExp2(0x070403,.085);
+scene.fog=new THREE.FogExp2(0x0e0604,.1);
 const cam=new THREE.PerspectiveCamera(60,1,.02,40);scene.add(cam);
 const pmrem=new THREE.PMREMGenerator(R);
 scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),.04).texture;
@@ -22,7 +22,7 @@ scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),.04).texture;
 /* ---------- post-processing: bloom + film grade ---------- */
 const composer=new THREE.EffectComposer(R);
 composer.addPass(new THREE.RenderPass(scene,cam));
-const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.6,.55,.8);
+const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.38,.5,.86);
 composer.addPass(bloom);
 const grade=new THREE.ShaderPass({
   uniforms:{tDiffuse:{value:null},time:{value:0},danger:{value:0},fade:{value:0},flash:{value:0}},
@@ -32,7 +32,7 @@ const grade=new THREE.ShaderPass({
   void main(){vec2 c=vUv-.5;float d=length(c);
     vec3 col;col.r=texture2D(tDiffuse,vUv+c*.006*d).r;col.g=texture2D(tDiffuse,vUv).g;col.b=texture2D(tDiffuse,vUv-c*.006*d).b;
     col=pow(max(col,0.),vec3(1./2.2));
-    col*=vec3(1.05,1.,.92);
+    col*=vec3(1.1,.97,.84);col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.08);
     float v=smoothstep(.9,.2,d*(1.+danger*.9));
     col*=mix(.28,1.,v);
     col=mix(col,vec3(.55,.03,.02)*length(col)*1.4,danger*(1.-v)*.85);
@@ -76,10 +76,10 @@ function noiseTex(base,amt,rep){return canvasTex(256,256,(x,w,h)=>{x.fillStyle=b
 
 /* ---------- materials ---------- */
 const MAT={
-  floor:M('#ffffff',{map:woodTex('#3b2414',[5,5]),roughness:.75}),
-  wall:M('#ffffff',{map:woodTex('#2b1a0f',[4,1.5]),roughness:.85}),
-  wood:M('#ffffff',{map:woodTex('#5a3920',[1,1]),roughness:.6}),
-  polish:M('#ffffff',{map:woodTex('#6a3f1e',[3,.3]),roughness:.32,envMapIntensity:.5}),
+  floor:M('#ffffff',{map:woodTex('#4a2214',[5,5]),roughness:.7}),
+  wall:M('#ffffff',{map:woodTex('#3a1a10',[4,1.5]),roughness:.85}),
+  wood:M('#ffffff',{map:woodTex('#5e2a16',[1,1]),roughness:.6}),
+  polish:M('#ffffff',{map:woodTex('#6e3018',[3,.3]),roughness:.35,envMapIntensity:.45}),
   felt:M('#ffffff',{map:canvasTex(512,512,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,40,w/2,h/2,w*.6);g.addColorStop(0,'#16573d');g.addColorStop(1,'#0b3a28');x.fillStyle=g;x.fillRect(0,0,w,h);
     for(let i=0;i<26000;i++){x.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,0'},${Math.random()*.07})`;x.fillRect(Math.random()*w,Math.random()*h,1.4,1.4)}
     for(let i=0;i<14;i++){x.fillStyle='rgba(0,0,0,.05)';x.beginPath();x.ellipse(Math.random()*w,Math.random()*h,20+Math.random()*50,10+Math.random()*30,Math.random()*3,0,7);x.fill()}}),roughness:.97,envMapIntensity:.05}),
@@ -138,10 +138,20 @@ const room=new THREE.Group();scene.add(room);
 /* ---------- the table ---------- */
 const TABLE_Y=.8;
 {
+  const topTex=canvasTex(1024,1024,(x,w,h)=>{
+    x.fillStyle='#6a2c17';x.fillRect(0,0,w,h);const pw=w/7;
+    for(let i=0;i<7;i++){x.fillStyle=`rgba(${Math.random()<.5?'255,190,140':'40,10,0'},${.05+Math.random()*.1})`;x.fillRect(i*pw,0,pw,h);
+      for(let k=0;k<70;k++){x.strokeStyle=`rgba(30,8,0,${.05+Math.random()*.15})`;x.lineWidth=1+Math.random()*1.5;const X=i*pw+Math.random()*pw;x.beginPath();x.moveTo(X,0);
+        x.bezierCurveTo(X+Math.random()*10-5,h*.33,X+Math.random()*10-5,h*.66,X+Math.random()*6-3,h);x.stroke()}
+      x.fillStyle='rgba(15,4,0,.75)';x.fillRect(i*pw,0,3,h)}
+    for(let k=0;k<160;k++){x.strokeStyle=`rgba(255,210,170,${Math.random()*.12})`;x.lineWidth=1;const X=Math.random()*w,Y=Math.random()*h,a=Math.random()*6.28,l=10+Math.random()*60;
+      x.beginPath();x.moveTo(X,Y);x.lineTo(X+Math.cos(a)*l,Y+Math.sin(a)*l);x.stroke()}
+    const g=x.createRadialGradient(w/2,h/2,w*.2,w/2,h/2,w*.52);g.addColorStop(0,'rgba(255,200,150,.07)');g.addColorStop(1,'rgba(0,0,0,.25)');x.fillStyle=g;x.fillRect(0,0,w,h);
+    for(let k=0;k<6;k++){x.strokeStyle='rgba(20,5,0,.18)';x.lineWidth=3;x.beginPath();x.arc(Math.random()*w,Math.random()*h,18+Math.random()*10,0,7);x.stroke()}});
+  MAT.felt=M('#ffffff',{map:topTex,roughness:.48,envMapIntensity:.35});
   room.add(cyl(1.15,1.15,.05,MAT.felt,0,TABLE_Y-.025,0,72));
-  const leather=M('#ffffff',{map:noiseTex('#2a160c',.18,[24,2]),roughness:.55,envMapIntensity:.35});
-  const rim=torus(1.18,.075,leather,0,TABLE_Y+.005,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(1.18,.075,20,120);room.add(rim);
-  const lip=torus(1.1,.012,MAT.brass,0,TABLE_Y+.002,0);lip.rotation.x=Math.PI/2;lip.geometry=new THREE.TorusGeometry(1.1,.01,8,120);room.add(lip);
+  const rim=torus(1.17,.06,MAT.polish,0,TABLE_Y-.01,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(1.17,.06,20,120);room.add(rim);
+  const inlay=torus(.42,.006,MAT.brass,0,TABLE_Y+.0015,.05);inlay.rotation.x=Math.PI/2;inlay.geometry=new THREE.TorusGeometry(.42,.006,6,96);inlay.receiveShadow=true;room.add(inlay);
   room.add(cyl(1.18,1.1,.12,MAT.polish,0,TABLE_Y-.11,0,72));
   const prof=[[.08,0],[.42,0],[.42,.05],[.2,.1],[.13,.25],[.11,.55],[.16,.62],[.16,.68],[0,.68]].map(([r,y])=>new THREE.Vector2(r,y));
   room.add(sh(new THREE.Mesh(new THREE.LatheGeometry(prof,32),MAT.polish)));
@@ -155,10 +165,10 @@ const TABLE_Y=.8;
 
 /* ---------- lamp, light cone and dust ---------- */
 const LAMP_Y=2.35;
-const spot=new THREE.SpotLight(0xffc27a,2.6,9,.95,.6,1.3);spot.position.set(0,LAMP_Y-.05,0);spot.target.position.set(0,TABLE_Y,0);
+const spot=new THREE.SpotLight(0xffb36a,3.3,9,.82,.7,1.3);spot.position.set(0,LAMP_Y-.05,0);spot.target.position.set(0,TABLE_Y,0);
 spot.castShadow=true;spot.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);spot.shadow.bias=-.0004;spot.shadow.radius=3;scene.add(spot,spot.target);
-const fill=new THREE.PointLight(0xffb46a,.35,6,2);fill.position.set(0,1.6,0);scene.add(fill);
-scene.add(new THREE.HemisphereLight(0xffd6a0,0x140a05,.22));
+const fill=new THREE.PointLight(0xff9a50,.28,6,2);fill.position.set(0,1.6,0);scene.add(fill);
+scene.add(new THREE.HemisphereLight(0xffc890,0x1a0804,.13));
 {
   for(let y=LAMP_Y+.2;y<3.45;y+=.07){const l=torus(.02,.006,MAT.iron,0,y,0);l.rotation.y=(y*14)%2>1?Math.PI/2:0;l.castShadow=false;scene.add(l)}
   const prof=[[.05,.22],[.1,.2],[.22,.08],[.36,-.04],[.38,-.06]].map(([r,y])=>new THREE.Vector2(r,y));
@@ -184,7 +194,7 @@ const flashL=new THREE.PointLight(0xffd090,0,5,2);scene.add(flashL);
 const smokeTex=canvasTex(256,256,(x,w,h)=>{for(let i=0;i<60;i++){const X=w/2+(Math.random()-.5)*w*.5,Y=h/2+(Math.random()-.5)*h*.5,R=20+Math.random()*60,g=x.createRadialGradient(X,Y,0,X,Y,R);
   g.addColorStop(0,'rgba(255,240,220,.08)');g.addColorStop(1,'rgba(255,240,220,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}});
 const smoke=[];
-for(let i=0;i<(MOBILE?5:9);i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.4),new THREE.MeshBasicMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:.05+Math.random()*.05,color:0xc8b49a,fog:false}));
+for(let i=0;i<(MOBILE?5:9);i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.4),new THREE.MeshBasicMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:.025+Math.random()*.03,color:0xc8b49a,fog:false}));
   m.position.set((Math.random()-.5)*2.6,1.05+Math.random()*.7,(Math.random()-.5)*2.6);m.userData={s:.02+Math.random()*.03,ph:Math.random()*6};m.renderOrder=2;scene.add(m);smoke.push(m)}
 
 function sceneUpdate(t,dt){
@@ -192,7 +202,7 @@ function sceneUpdate(t,dt){
   for(let i=0;i<a.count;i++){let y=a.getY(i)+dt*.02*(1+Math.sin(i))*.6;if(y>TABLE_Y+1.5)y=TABLE_Y+.1;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(t*.3+i)*dt*.01)}
   a.needsUpdate=true;
   sconces.forEach((s,k)=>{const f=.85+Math.sin(t*11+k*3)*.06+Math.random()*.1;s.l.intensity=.5*f;s.fl.scale.set(f,1.7*f,f)});
-  spot.intensity=2.6+Math.sin(t*2.1)*.03;flashL.intensity*=.8;
+  spot.intensity=3.3+Math.sin(t*2.1)*.04;flashL.intensity*=.8;
   smoke.forEach(m=>{m.quaternion.copy(cam.quaternion);m.rotateZ(m.userData.ph+t*.03);m.position.x+=Math.sin(t*m.userData.s*3+m.userData.ph)*dt*.03;m.position.y+=Math.cos(t*.2+m.userData.ph)*dt*.01});
 }
 

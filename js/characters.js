@@ -2,17 +2,17 @@
 // Heads, bodies and hands are smooth meshes with painted colours; arms follow the hands with two-bone IK,
 // so paws really hold the cards, reach to throw and raise the revolver.
 const ROSTER=[
-  {id:'crow',name:'Rook',kind:'Crow',fur:'#1d2027',coat:'#2b3a55',accent:'#d9a441',hat:'tricorn',
+  {id:'crow',shirt:'#cfc6b0',name:'Rook',kind:'Crow',fur:'#1d2027',coat:'#2b3a55',accent:'#d9a441',hat:'tricorn',
    trait:{sus:.10,bluff:.25},tell:'look',blurb:'Cold and careful. Calls late, rarely wrong.'},
-  {id:'toad',name:'Mags',kind:'Toad',fur:'#5f8e2d',coat:'#8e2a22',accent:'#e0b23c',hat:'neckerchief',
+  {id:'toad',shirt:'#e3d9bd',name:'Mags',kind:'Toad',fur:'#5f8e2d',coat:'#8e2a22',accent:'#e0b23c',hat:'neckerchief',
    trait:{sus:.0,bluff:.55},tell:'blink',blurb:'Bluffs like breathing. Hates being called.'},
-  {id:'walrus',name:'Old Finn',kind:'Walrus',fur:'#7a5236',coat:'#2f5d4c',accent:'#c9b37a',hat:'beanie',
+  {id:'walrus',shirt:'#a8987a',name:'Old Finn',kind:'Walrus',fur:'#7a5236',coat:'#2f5d4c',accent:'#c9b37a',hat:'beanie',
    trait:{sus:.18,bluff:.15},tell:'shake',blurb:'Forty years at sea. Trusts nobody.'},
-  {id:'raccoon',name:'Slick',kind:'Raccoon',fur:'#7a7a82',coat:'#4a2f1c',accent:'#b0b0b0',hat:'flatcap',
+  {id:'raccoon',shirt:'#33333a',name:'Slick',kind:'Raccoon',fur:'#7a7a82',coat:'#4a2f1c',accent:'#b0b0b0',hat:'flatcap',
    trait:{sus:.08,bluff:.42},tell:'look',blurb:'Smooth talker with quick paws.'},
-  {id:'otter',name:'Pebble',kind:'Otter',fur:'#6b4426',coat:'#d9a21e',accent:'#2b2b2b',hat:'souwester',
+  {id:'otter',shirt:'#e8e2d2',name:'Pebble',kind:'Otter',fur:'#6b4426',coat:'#d9a21e',accent:'#2b2b2b',hat:'souwester',
    trait:{sus:.12,bluff:.3},tell:'blink',blurb:'Cheerful, chatty, dangerously lucky.'},
-  {id:'goat',name:'Bram',kind:'Goat',fur:'#d9cdb4',coat:'#4b2c5e',accent:'#d9a441',hat:'none',
+  {id:'goat',shirt:'#d4c6a6',name:'Bram',kind:'Goat',fur:'#d9cdb4',coat:'#4b2c5e',accent:'#d9a441',hat:'none',
    trait:{sus:.15,bluff:.2},tell:'shake',blurb:'Stubborn. Will call you out of spite.'}
 ];
 // per species: skin finish, palm/pad colour, belly/muzzle colour
@@ -55,7 +55,7 @@ function taperTube(pts,r,taper,mat,seg){
 
 /* ---------- eyes and brows ---------- */
 function eye(parent,c,x,y,z,r,o,lidMat){
-  o=o||{};const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=Math.sign(x)*(o.out==null?.25:o.out);parent.add(g);
+  o=o||{};const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=Math.sign(x)*(o.out==null?.25:o.out);g.scale.setScalar(o.big||1.22);parent.add(g);
   g.add(sph(r,EYE_WHITE,0,0,0,24));
   const iris=sph(r*.68,M(o.iris||'#2a1a0c',{roughness:.12,envMapIntensity:1}),0,0,r*.74,20);iris.scale.z=.45;g.add(iris);
   const pup=sph(r*.36,PUPIL,0,0,r*.93,14);const ps=[o.slit?1.75:1,o.slit?.42:1,.4];pup.scale.set(...ps);g.add(pup);
@@ -192,29 +192,31 @@ const HATS={
 
 /* ---------- body: coat with lapels and folds (body space: hip pivot at origin) ---------- */
 function bodyPart(sp){
-  const CT=hex(sp.coat),CD=mixc(CT,[0,0,0],.35),FU=hex(sp.id==='toad'?LOOK.toad.light:sp.id==='crow'?'#262a33':LOOK[sp.id].light);
-  const f=(x,y,z)=>{let d=SD.ell(x,y,z,0,.34,0,.25,.24,.19);
-    d=SD.smin(d,SD.ell(x,y,z,0,.14,.015,.245,.17,.2),.1);d=SD.smin(d,SD.ell(x,y,z,0,.03,-.01,.23,.08,.19),.08);
-    d=SD.smin(d,SD.ell(x,y,z,0,.52,-.01,.29,.085,.16),.1);d=SD.smin(d,SD.cap(x,y,z,0,.54,.01,0,.7,.03,.08,.072),.05);
-    for(const s of[-1,1])d=SD.smin(d,SD.cap(x,y,z,s*.075,.52,.165,s*.018,.27,.2,.013,.01),.012);
-    d+=.0026*Math.sin(y*55+Math.sin(x*12)*2)*(1-sstep(.48,.58,y));return d};
-  const col=(x,y,z)=>{let c=CT;
-    const v=z>0&&y>.26&&Math.abs(x)<(y-.26)*.5;if(v)c=FU;
-    if(z>.12&&y>.26&&Math.abs(Math.abs(x)-(y-.26)*.5-.012)<.012)c=CD;
-    if(y>.58)c=hex(sp.id==='crow'?sp.fur:sp.fur);
-    return furGrain(x,y,z,c,.25)};
-  return part('body-'+sp.id+sp.coat,()=>sculpt(f,col,[-.34,-.06,-.24,.34,.73,.27],.0105),CLOTH);
+  const VE=hex(sp.coat),VD=mixc(VE,[0,0,0],.4),SH=hex(sp.shirt||'#d9cfb8'),SHD=mixc(SH,[0,0,0],.25),FU=hex(sp.fur);
+  const f=(x,y,z)=>{let d=SD.ell(x,y,z,0,.36,0,.2,.19,.145);
+    d=SD.smin(d,SD.ell(x,y,z,0,.17,.01,.17,.16,.13),.1);d=SD.smin(d,SD.ell(x,y,z,0,.03,-.01,.19,.08,.15),.08);
+    d=SD.smin(d,SD.ell(x,y,z,0,.505,-.005,.235,.075,.13),.08);d=SD.smin(d,SD.cap(x,y,z,0,.5,.01,0,.69,.03,.085,.072),.05);
+    for(const s2 of[-1,1])d=SD.smin(d,SD.cap(x,y,z,s2*.07,.47,.13,s2*.02,.2,.14,.01,.008),.01);
+    d+=.0022*Math.sin(y*60+Math.sin(x*14)*2)*(1-sstep(.44,.54,y));return d};
+  const col=(x,y,z)=>{let c=VE;
+    const open=z>0&&y>.19&&Math.abs(x)<(y-.19)*.3+.012;
+    if(open||y>.44&&Math.abs(x)>.12||y>.49)c=SH;
+    if(z>.1&&y>.19&&Math.abs(Math.abs(x)-(y-.19)*.3-.02)<.01&&y<.47)c=VD;
+    if(y>.57)c=FU;
+    if(y<.07&&y>.04)c=hex('#2a1a10');
+    return furGrain(x,y,z,c,.2)};
+  return part('body2-'+sp.id+sp.coat+(sp.shirt||''),()=>sculpt(f,col,[-.28,-.06,-.2,.28,.75,.22],.0095),CLOTH);
 }
 
 /* ---------- hands (hand space: wrist at origin, fingers toward -y, palm toward +z) ---------- */
 function handPart(sp,side,grip){
   const L=LOOK[sp.id],FU=hex(sp.fur),PAD=hex(L.pad),NL=hex(L.nail),toad=sp.id==='toad';
-  const f=(x,y,z)=>{x*=side;let d=SD.ell(x,y,z,0,-.05,0,.044,.052,.024);
-    const FX=[-.03,-.0102,.0102,.03],LEN=[.88,1,.96,.84];
+  const f=(x,y,z)=>{x*=side;let d=SD.ell(x,y,z,0,-.05,0,.04,.053,.02);
+    const FX=[-.027,-.0092,.0092,.027],LEN=[1.02,1.18,1.12,.96];
     for(let k=0;k<4;k++){const fx=FX[k],l=LEN[k];let a,b2;
       if(grip===2){a=[fx*1.12,-.09-.036*l,-.004];b2=[fx*1.22,-.09-.064*l,-.01]}
       else if(grip){a=[fx,-.09-.018*l,.03*l];b2=[fx*.95,-.09-.004*l,.058*l]}else{a=[fx*1.05,-.09-.035*l,.01];b2=[fx*1.08,-.09-.06*l,.028]}
-      let fd=SD.cap(x,y,z,fx,-.083,0,a[0],a[1],a[2],.0122,.0112);fd=SD.smin(fd,SD.sph(x,y,z,a[0],a[1],a[2],.0128),.004);fd=SD.smin(fd,SD.cap(x,y,z,a[0],a[1],a[2],b2[0],b2[1],b2[2],.0112,.0098),.004);
+      let fd=SD.cap(x,y,z,fx,-.083,0,a[0],a[1],a[2],.0102,.0094);fd=SD.smin(fd,SD.sph(x,y,z,a[0],a[1],a[2],.0106),.004);fd=SD.smin(fd,SD.cap(x,y,z,a[0],a[1],a[2],b2[0],b2[1],b2[2],.0094,.0078),.004);
       if(toad)fd=SD.smin(fd,SD.sph(x,y,z,b2[0],b2[1],b2[2],.015),.006);
       d=SD.smin(d,fd,k===0||k===3?.01:.008)}
     const t=grip===2?[[.036,-.035,.014],[.044,-.056,.04],[.026,-.072,.054]]:grip?[[.036,-.035,.014],[.052,-.06,.045],[.035,-.08,.066]]:[[.036,-.035,.012],[.06,-.065,.03],[.06,-.09,.045]];
@@ -229,15 +231,16 @@ function handPart(sp,side,grip){
 }
 
 /* ---------- arms with two-bone IK ---------- */
-const L1=.24,L2=.235;
+const L1=.27,L2=.255;
 function sleeve(len,r0,r1,mat){const pts=[];for(let k=0;k<=10;k++){const t=k/10;pts.push(new THREE.Vector2((r0+(r1-r0)*t)*(1+.05*Math.sin(t*Math.PI)),-len*t))}
   pts.unshift(new THREE.Vector2(0,0));pts.push(new THREE.Vector2(0,-len));pts.reverse();return sh(new THREE.Mesh(new THREE.LatheGeometry(pts,24),mat))}
 function makeArm(s,sp,coat,acc){
-  const sh_=new THREE.Group();sh_.position.set(s*.255,.535,0);
-  sh_.add(sph(.07,coat,0,0,0,20));sh_.add(sleeve(L1,.066,.055,coat));
+  const shirt=rimify(M('#ffffff',{map:clothTex(sp.shirt||'#d9cfb8'),roughness:.9,envMapIntensity:.1}),.08),fur=plainSkin(sp);
+  const sh_=new THREE.Group();sh_.position.set(s*.218,.5,0);
+  sh_.add(sph(.058,shirt,0,0,0,20));sh_.add(sleeve(L1,.054,.046,shirt));
   const el=new THREE.Group();el.position.y=-L1;sh_.add(el);
-  el.add(sph(.056,coat,0,0,0,18));el.add(sleeve(L2,.056,.047,coat));
-  const cuff=torus(.049,.016,acc,0,-L2+.015,0);cuff.rotation.x=Math.PI/2;el.add(cuff);
+  const roll=torus(.047,.017,shirt,0,-.01,0);roll.rotation.x=Math.PI/2;el.add(roll);
+  el.add(sph(.042,fur,0,0,0,18));el.add(sleeve(L2,.042,.033,fur));
   const paw=new THREE.Group();paw.position.y=-L2;el.add(paw);
   const rest=handPart(sp,s,0),grip=handPart(sp,s,1);paw.add(rest,grip);grip.visible=false;
   let fanH=null;if(s<0){fanH=handPart(sp,s,2);fanH.visible=false;paw.add(fanH)}
@@ -261,12 +264,12 @@ function ikArm(arm,T,pole,HQ){
 // poses, in body space: hand target, fingers direction, palm normal
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const POSE={
-  holdL:{T:V(-.07,.37,.37),F:V(.35,1,.05),P:V(.15,-.1,-1)},
-  restR:{T:V(.14,.31,.42),F:V(-.35,-.15,1),P:V(0,-1,.1)},
+  holdL:{T:V(-.06,.36,.38),F:V(.35,1,.05),P:V(.15,-.1,-1)},
+  restR:{T:V(.16,.31,.44),F:V(-.35,-.15,1),P:V(0,-1,.1)},
   reachR:{T:V(.05,.32,.66),F:V(0,-.25,1),P:V(0,-1,0)},
-  raiseR:{T:V(.2,.8,.1),F:V(-.1,1,.3),P:V(-1,0,0)}
+  raiseR:{T:V(.2,.84,.1),F:V(-.1,1,.3),P:V(-1,0,0)}
 };
-const POLE_L=V(-1,-1,-.5).normalize(),POLE_R=V(1,-1,-.5).normalize();
+const POLE_L=V(-1,-1.2,-.6).normalize(),POLE_R=V(1,-1.2,-.6).normalize();
 
 /* ---------- build ---------- */
 function seatedChair(root){
@@ -286,15 +289,15 @@ function buildChar(sp){
   seatedChair(c.root);
   const body=new THREE.Group();body.position.set(0,.5,-.08);c.root.add(body);c.body=body;
   const torso=bodyPart(sp);body.add(torso);c.torso=torso;
-  for(let k=0;k<3;k++)body.add(sph(.014,acc,0,.17+k*.08,.212-k*.004,12));
-  const belt=torus(.258,.022,M('#2a1a10',{roughness:.5}),0,.06,.005);belt.rotation.x=Math.PI/2;belt.scale.set(1,.8,1);body.add(belt);
-  body.add(box(.05,.04,.015,MAT.brass,0,.06,.215));
-  if(sp.id==='crow')for(const s of[-1,1]){const ep=sph(.07,acc,s*.25,.6,.0,20);ep.scale.set(1,.3,1);body.add(ep)}
+  for(let k=0;k<3;k++)body.add(sph(.011,acc,.045+k*.012,.15+k*.07,.15-k*.004,12));
+  const belt=torus(.19,.016,M('#2a1a10',{roughness:.5}),0,.055,.0);belt.rotation.x=Math.PI/2;belt.scale.set(1,.8,1);body.add(belt);
+  body.add(box(.045,.035,.012,MAT.brass,0,.055,.155));
+
   c.armL=makeArm(-1,sp,coat,acc);c.armR=makeArm(1,sp,coat,acc);body.add(c.armL.sh,c.armR.sh);
   if(sp.id==='raccoon'){const tm=M('#ffffff',{map:stripeTex('#2a2a2e','#8a8a92',10),roughness:.9});
     body.add(taperTube([new THREE.Vector3(.1,.05,-.2),new THREE.Vector3(.3,0,-.28),new THREE.Vector3(.42,-.12,-.18),new THREE.Vector3(.45,-.3,0)],.07,.55,tm,32))}
   if(sp.id==='otter')body.add(taperTube([new THREE.Vector3(.08,.0,-.2),new THREE.Vector3(.28,-.06,-.25),new THREE.Vector3(.38,-.2,-.1),new THREE.Vector3(.4,-.38,.08)],.065,.8,plainSkin(sp),28));
-  const head=new THREE.Group();head.position.set(0,.66,.03);head.rotation.order='YXZ';body.add(head);c.head=head;head.add(c.jaw);
+  const head=new THREE.Group();head.position.set(0,.665,.035);head.rotation.order='YXZ';body.add(head);c.head=head;head.add(c.jaw);
   const hatY=HEADS[sp.id](head,c,sp);
   HATS[sp.hat](head,hatY,sp,body);
   // the fan of cards sits in the left paw; its pivot follows the hand every frame
@@ -380,8 +383,8 @@ function buildPaws(sp){
   const coat=rimify(M('#ffffff',{map:clothTex(sp.coat),roughness:.85}),.08),acc=M(sp.accent,{metalness:.5,roughness:.4});
   const make=(s,variant,F,Pn)=>{const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);
     const hm=handPart(sp,s,variant);inner.add(hm);
-    const sl=sleeve(.34,.05,.062,coat);sl.rotation.x=Math.PI;inner.add(sl);
-    const cuff=torus(.05,.014,acc,0,.012,0);cuff.rotation.x=Math.PI/2;inner.add(cuff);
+    const sl=sleeve(.36,.034,.046,plainSkin(sp));sl.rotation.x=Math.PI;inner.add(sl);
+    const shirt=rimify(M('#ffffff',{map:clothTex(sp.shirt||'#d9cfb8'),roughness:.9}),.08);const roll=torus(.05,.018,shirt,0,.42,0);roll.rotation.x=Math.PI/2;inner.add(roll);
     handQ(F,Pn,inner.quaternion);
     if(variant===2)inner.position.copy(FP_ANCHOR).applyQuaternion(inner.quaternion).negate();
     g.scale.setScalar(.6);return g};
