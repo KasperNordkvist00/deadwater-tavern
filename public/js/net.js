@@ -11,7 +11,7 @@ function loadScript(src){return new Promise((res,rej)=>{const s=document.createE
 function supaRoom(){
   let client=null;
   return{async join(name){
-    if(!client){if(!window.supabase)await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js');
+    if(!client){if(!window.supabase)await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js');
       client=window.supabase.createClient(DT_CONFIG.supabaseUrl,DT_CONFIG.supabaseKey,{realtime:{params:{eventsPerSecond:20}}})}
     const peer=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
     const ch=client.channel('deadwater:'+name,{config:{presence:{key:peer}}});
