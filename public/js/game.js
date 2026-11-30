@@ -499,4 +499,5 @@ function frame(now){
 const fontsReady=document.fonts?Promise.race([document.fonts.load("66px 'Pirata One'"),sleep(2500)]):Promise.resolve();
 fontsReady.then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
   showPick(0);panel('pickCard');$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
+  prewarmChars(ROSTER.slice(1));
 });
