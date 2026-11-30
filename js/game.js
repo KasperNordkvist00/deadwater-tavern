@@ -135,8 +135,8 @@ function myHand(hv){
 
 /* ---------- table helpers ---------- */
 function updFan(l){const c=C[l];if(!c||!c.fan)return;const n=P[l]&&P[l].alive?P[l].count:0;
-  while(c.fan.children.length<5){const m=cardMesh('back');m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.75);c.fan.add(m)}
-  c.fan.children.forEach((m,k)=>{m.visible=k<n;const o=k-(n-1)/2;m.position.set(o*.024,-Math.abs(o)*.004,k*.002);m.rotation.z=o*.16})}
+  while(c.fan.children.length<5){const m=cardMesh('back');m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.92);c.fan.add(m)}
+  c.fan.children.forEach((m,k)=>{m.visible=k<n;const o=k-(n-1)/2,th=o*.2;m.position.set(Math.sin(th)*.05,Math.cos(th)*.05-.045+.02,k*.002);m.rotation.z=-th})}
 function buildHand(hidden){hand.forEach(m=>handG.remove(m));hand=(P[0].hand||[]).map((r,k)=>{const m=cardMesh(r,true);m.visible=!hidden;const s=handSlot(k,P[0].hand.length);m.position.copy(s);if(!hidden)m.position.y-=.25;handG.add(m);return m})}
 function clearPile(){(S.pile||[]).forEach(m=>scene.remove(m));S.pile=[]}
 function pilePos(){const n=S.pile.length;return new THREE.Vector3((Math.random()-.5)*.18,TABLE_Y+.003+n*.0024,.12+(Math.random()-.5)*.14)}
@@ -182,6 +182,7 @@ const HANDLERS={
     if(mode!=='select')mode=seated?'seat':'spectate';
     $('hud').classList.toggle('spect',!seated);$('ov').hidden=true;$('newGame').hidden=!ENG.on;
     say(seated?'Pull up a chair. Dealing soon…':'You are watching this game. You get a seat in the next one.');refresh();
+    npcBuild(cast.filter(Boolean).map(s=>s.id));
     try{R.compile(scene,cam)}catch(e){}
   },
   async deal(ev){
@@ -220,8 +221,14 @@ const HANDLERS={
     const l=li(ev.s),n=clamp(ev.n|0,1,3),meshes=[];S.phase='';S.waitAck=0;S.turnEnd=0;
     if(me0(l)){
       const ix=(Array.isArray(ev.ix)?ev.ix:[]).slice().sort((a,b)=>b-a);
+      const grab=ix.map(k=>hand[k]).filter(Boolean),at=new THREE.Vector3();
+      if(paws&&grab.length&&!Q.length){grab.forEach(h=>at.add(h.position));at.divideScalar(grab.length);
+        S.throwing=true;paws.R.position.set(at.x+.25,at.y-.25,at.z+.05);
+        await tween(240,k=>paws.R.position.set(lerp(at.x+.25,at.x+.035,k),lerp(at.y-.25,at.y-.03,k),at.z+.03),easeOut);sCard()}
       ix.forEach(k=>{const hm=hand[k];if(!hm)return;const m=cardMesh(hm.userData.rank);hm.getWorldPosition(m.position);hm.getWorldQuaternion(m.quaternion);
         scene.add(m);meshes.push(m);handG.remove(hm);hand.splice(k,1);P[0].hand.splice(k,1)});
+      if(S.throwing){const p0=paws.R.position.clone();tween(260,k=>paws.R.position.set(p0.x-.02*k,p0.y+.06*k,p0.z-.18*k),easeOut).then(()=>tween(260,k=>paws.R.position.set(p0.x-.02+.3*k,p0.y+.06-.35*k,p0.z-.18)))
+        .then(()=>{S.throwing=false})}
       if(!ENG.on&&CL.hv>=ev.hv&&CL.hand.length!==P[0].hand.length){P[0].hand=CL.hand.slice();buildHand(false)}
     }else{
       const c=C[l],from=new THREE.Vector3();if(c){c.fan.getWorldPosition(from);tween(260,k=>c.a.reach=k).then(()=>sleep(250)).then(()=>tween(380,k=>c.a.reach=1-k))}
@@ -474,9 +481,9 @@ function handUpdate(dt){
     m.rotation.z+=(s.rz-m.rotation.z)*kk;const gl=m.userData.glow;gl.material.opacity+=((sel?.9:0)-gl.material.opacity)*kk});
   if(!paws)return;
   const show=mode==='seat'&&P[0]&&P[0].alive;
-  paws.L.visible=show&&handG.visible&&!!first;paws.R.visible=show&&S.youGun!=null;
+  paws.L.visible=show&&handG.visible&&!!first;paws.R.visible=show&&(S.youGun!=null||S.throwing);
   const pv=handPivot();
-  if(first)paws.L.position.lerp(tv.set(pv.x-.012,pv.y-.035,pv.z+.02),kk);
+  if(first)paws.L.position.set(pv.x,pv.y,pv.z+.0045);
   if(S.youGun!=null){const k=S.youGun,hw=.24*Math.tan(cam.fov*Math.PI/360)*cam.aspect,gx=Math.min(.2,hw*.82);
     const sway=trig.on?Math.sin(performance.now()/140)*.004*(1+(trig.t0?2:0)):0;
     const lp=tv2.set(lerp(gx+.08,gx,k)+sway,lerp(-.4,-.05,k)+sway*.6,lerp(-.45,-.24,k));paws.R.position.copy(lp).add(tv.set(.01,-.05,.02));
@@ -498,6 +505,7 @@ function frame(now){
     if(f==='pile'||f===l)tp=tv.set(0,TABLE_Y,.15);else if(typeof f==='number'&&C[f])tp=headPos(C[f],tv);else tp=tv.copy(cam.position);
     charUpdate(c,t,dt,tp)}
   if(preview)charUpdate(preview,t,dt,cam.position);
+  lifeUpdate(t,dt,S.focus!=null&&S.danger>.3?tv2.set(0,1.1,0):null);
   handUpdate(dt);
   grade.uniforms.time.value=t;grade.uniforms.danger.value+=((S.danger||0)-grade.uniforms.danger.value)*.1;grade.uniforms.flash.value*=.88;
   composer.render();tagsUpdate(now);
@@ -506,6 +514,6 @@ function frame(now){
 /* ---------- boot ---------- */
 const fontsReady=document.fonts?Promise.race([document.fonts.load("66px 'Pirata One'"),sleep(2500)]):Promise.resolve();
 fontsReady.then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
-  renderCoins();showPick(0);panel('pickCard');$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
+  renderCoins();showPick(0);panel('pickCard');setTimeout(()=>npcBuild([ROSTER[pick].id]),400);$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
   prewarmChars(ROSTER.slice(1));
 });
