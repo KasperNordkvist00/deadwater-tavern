@@ -1,7 +1,6 @@
-// Online play settings. Fill these in from your Supabase project:
-// Project Settings -> API -> Project URL and the "anon public" key.
-// The anon key is meant to be public; it only allows realtime channels for this game.
+// Online play settings: the Supabase project that carries the realtime table channels.
+// The publishable key is meant to be public; it only lets the game use realtime channels.
 const DT_CONFIG={
-  supabaseUrl:'',
-  supabaseKey:''
+  supabaseUrl:'https://csrgkbyhyoqhpzceirqi.supabase.co',
+  supabaseKey:'sb_publishable_y5cUZRcWif0WVFCdiKSOEw_Q1NuQCuz'
 };
