@@ -80,7 +80,9 @@ const MAT={
   wall:M('#ffffff',{map:woodTex('#2b1a0f',[4,1.5]),roughness:.85}),
   wood:M('#ffffff',{map:woodTex('#5a3920',[1,1]),roughness:.6}),
   polish:M('#ffffff',{map:woodTex('#6a3f1e',[3,.3]),roughness:.32,envMapIntensity:.5}),
-  felt:M('#ffffff',{map:noiseTex('#0f4a33',.12,[4,4]),roughness:.97,envMapIntensity:.05}),
+  felt:M('#ffffff',{map:canvasTex(512,512,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,40,w/2,h/2,w*.6);g.addColorStop(0,'#16573d');g.addColorStop(1,'#0b3a28');x.fillStyle=g;x.fillRect(0,0,w,h);
+    for(let i=0;i<26000;i++){x.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,0'},${Math.random()*.07})`;x.fillRect(Math.random()*w,Math.random()*h,1.4,1.4)}
+    for(let i=0;i<14;i++){x.fillStyle='rgba(0,0,0,.05)';x.beginPath();x.ellipse(Math.random()*w,Math.random()*h,20+Math.random()*50,10+Math.random()*30,Math.random()*3,0,7);x.fill()}}),roughness:.97,envMapIntensity:.05}),
   brass:M('#c9973a',{metalness:.9,roughness:.32,envMapIntensity:.9}),
   iron:M('#2a2826',{metalness:.7,roughness:.45,envMapIntensity:.6}),
   steel:M('#5d6268',{metalness:.9,roughness:.3,envMapIntensity:.45}),
@@ -137,7 +139,9 @@ const room=new THREE.Group();scene.add(room);
 const TABLE_Y=.8;
 {
   room.add(cyl(1.15,1.15,.05,MAT.felt,0,TABLE_Y-.025,0,72));
-  const rim=torus(1.17,.065,MAT.polish,0,TABLE_Y-.005,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(1.17,.065,16,96);room.add(rim);
+  const leather=M('#ffffff',{map:noiseTex('#2a160c',.18,[24,2]),roughness:.55,envMapIntensity:.35});
+  const rim=torus(1.18,.075,leather,0,TABLE_Y+.005,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(1.18,.075,20,120);room.add(rim);
+  const lip=torus(1.1,.012,MAT.brass,0,TABLE_Y+.002,0);lip.rotation.x=Math.PI/2;lip.geometry=new THREE.TorusGeometry(1.1,.01,8,120);room.add(lip);
   room.add(cyl(1.18,1.1,.12,MAT.polish,0,TABLE_Y-.11,0,72));
   const prof=[[.08,0],[.42,0],[.42,.05],[.2,.1],[.13,.25],[.11,.55],[.16,.62],[.16,.68],[0,.68]].map(([r,y])=>new THREE.Vector2(r,y));
   room.add(sh(new THREE.Mesh(new THREE.LatheGeometry(prof,32),MAT.polish)));
@@ -177,6 +181,11 @@ for(const[x,z,ry]of[[-4.92,-2.6,Math.PI/2],[-4.92,1.6,Math.PI/2],[4.92,-1.2,-Mat
   const fl=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshBasicMaterial({color:0xffc070}));fl.scale.y=1.7;fl.position.set(0,.09,.12);g.add(fl);
   const l=new THREE.PointLight(0xff9440,.5,4,1.6);l.position.set(0,.15,.25);g.add(l);sconces.push({l,fl})}
 const flashL=new THREE.PointLight(0xffd090,0,5,2);scene.add(flashL);
+const smokeTex=canvasTex(256,256,(x,w,h)=>{for(let i=0;i<60;i++){const X=w/2+(Math.random()-.5)*w*.5,Y=h/2+(Math.random()-.5)*h*.5,R=20+Math.random()*60,g=x.createRadialGradient(X,Y,0,X,Y,R);
+  g.addColorStop(0,'rgba(255,240,220,.08)');g.addColorStop(1,'rgba(255,240,220,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}});
+const smoke=[];
+for(let i=0;i<(MOBILE?5:9);i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.4),new THREE.MeshBasicMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:.35+Math.random()*.25,color:0xffd2a0,blending:THREE.AdditiveBlending,fog:false}));
+  m.position.set((Math.random()-.5)*2.2,1.35+Math.random()*.9,(Math.random()-.5)*2.2);m.userData={s:.02+Math.random()*.03,ph:Math.random()*6};m.renderOrder=2;scene.add(m);smoke.push(m)}
 
 function sceneUpdate(t,dt){
   const a=dust.geometry.attributes.position;
@@ -184,6 +193,7 @@ function sceneUpdate(t,dt){
   a.needsUpdate=true;
   sconces.forEach((s,k)=>{const f=.85+Math.sin(t*11+k*3)*.06+Math.random()*.1;s.l.intensity=.5*f;s.fl.scale.set(f,1.7*f,f)});
   spot.intensity=2.6+Math.sin(t*2.1)*.03;flashL.intensity*=.8;
+  smoke.forEach(m=>{m.quaternion.copy(cam.quaternion);m.rotateZ(m.userData.ph+t*.03);m.position.x+=Math.sin(t*m.userData.s*3+m.userData.ph)*dt*.03;m.position.y+=Math.cos(t*.2+m.userData.ph)*dt*.01});
 }
 
 /* ---------- cards ---------- */
@@ -221,14 +231,35 @@ function cardTex(r){
 }
 const CARD_W=.1,CARD_H=.14;
 const CARDG=new THREE.PlaneGeometry(CARD_W,CARD_H);
+const CARD_EDGE=new THREE.BoxGeometry(CARD_W*.97,CARD_H*.98,.0011);
+const EDGE_MAT=new THREE.MeshStandardMaterial({color:0xe9e0cc,roughness:.8});
+// one shared material per face, so dealing and throwing cards never creates new materials mid-game
+const CMAT={},CMATB={},CLIE={};
+function cardMat(r,basic){const K=basic?CMATB:CMAT;return K[r]||(K[r]=basic?new THREE.MeshBasicMaterial({map:cardTex(r),alphaTest:.5,color:0xe6dcc6}):new THREE.MeshStandardMaterial({map:cardTex(r),alphaTest:.5,roughness:.55,envMapIntensity:.25}))}
+function lieMat(r){return CLIE[r]||(CLIE[r]=new THREE.MeshStandardMaterial({map:cardTex(r),alphaTest:.5,roughness:.55,envMapIntensity:.25,emissive:new THREE.Color(0x8a0c0c)}))}
 function cardMesh(r,basic){
-  const Mat=basic?THREE.MeshBasicMaterial:THREE.MeshStandardMaterial;
-  const opt=t=>Object.assign({map:cardTex(t),alphaTest:.5},basic?{color:0xe6dcc6}:{roughness:.55,envMapIntensity:.25});
-  const g=new THREE.Group(),f=new THREE.Mesh(CARDG,new Mat(opt(r))),b=new THREE.Mesh(CARDG,new Mat(opt('back')));
-  b.rotation.y=Math.PI;f.castShadow=b.castShadow=!basic;g.add(f,b);g.userData={rank:r,front:f};
-  if(basic){const glow=new THREE.Mesh(new THREE.PlaneGeometry(CARD_W*1.08,CARD_H*1.06),new THREE.MeshBasicMaterial({color:0xffc04a,transparent:true,opacity:0}));glow.position.z=-.0008;g.add(glow);g.userData.glow=glow}
+  const g=new THREE.Group(),f=new THREE.Mesh(CARDG,cardMat(r,basic)),b=new THREE.Mesh(CARDG,cardMat('back',basic));
+  f.position.z=.0006;b.position.z=-.0006;b.rotation.y=Math.PI;f.castShadow=b.castShadow=!basic;g.add(f,b);
+  if(!basic){const e=new THREE.Mesh(CARD_EDGE,EDGE_MAT);e.castShadow=true;g.add(e)}
+  g.userData={rank:r,front:f};
+  if(basic){const glow=new THREE.Mesh(new THREE.PlaneGeometry(CARD_W*1.08,CARD_H*1.06),new THREE.MeshBasicMaterial({color:0xffc04a,transparent:true,opacity:0}));glow.position.z=-.0012;g.add(glow);g.userData.glow=glow}
   return g;
 }
+function setCardFace(m,r,lie){m.userData.rank=r;m.userData.front.material=lie?lieMat(r):cardMat(r)}
+function refreshCardTextures(){
+  // re-draw card faces once the display font has loaded, and point every shared material at the new art
+  for(const k in CTEX){CTEX[k].dispose();delete CTEX[k]}
+  for(const K of[CMAT,CMATB,CLIE])for(const k in K){K[k].map=cardTex(k);K[k].needsUpdate=true}
+  deckTop.material.map=cardTex('back');deckTop.material.needsUpdate=true;
+}
+// the deck: a stack whose height follows the cards left in it
+const deckTop=new THREE.Mesh(CARDG,new THREE.MeshStandardMaterial({map:cardTex('back'),alphaTest:.5,roughness:.55,envMapIntensity:.25}));
+function makeDeck(){
+  const g=new THREE.Group(),body=new THREE.Mesh(new THREE.BoxGeometry(CARD_W*.97,1,CARD_H*.98),EDGE_MAT);body.castShadow=body.receiveShadow=true;
+  const top=deckTop;top.rotation.x=-Math.PI/2;top.castShadow=true;g.add(body,top);g.userData={body,top};return g;
+}
+function setDeck(n){const h=Math.max(.0012,n*.0012);deck.userData.body.scale.y=h;deck.userData.body.position.y=h/2;deck.userData.top.position.y=h+.0004;deck.visible=n>0}
+function setTableCard(r){tableCard.userData.front.material=cardMat(r);tableCard.visible=true}
 
 /* ---------- revolver ---------- */
 function makeGun(){

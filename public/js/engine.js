@@ -121,7 +121,7 @@ async function engRun(seats,opt){
       const s=ENG.seats[i];
       if(!s.hand.length){const only=ENG.last&&alive().filter(q=>q!==ENG.seats[ENG.last.by]).every(q=>!q.hand.length);if(!only){i=nextOf(i);continue}}
       const must=!!ENG.last&&(!s.hand.length||alive().filter(q=>q!==s&&q.hand.length).length===0);
-      engEmit({t:'turn',s:i,m:must?1:0,dl:s.kind==='ai'?0:Math.round((s.kind==='remote'&&s.away?AWAY_TURN_MS:TURN_MS)/1000)});
+      engEmit({t:'turn',s:i,m:must?1:0,dl:s.kind==='remote'?Math.round((s.away?AWAY_TURN_MS:TURN_MS)/1000):0});
       const act=await getAction(i,must);if(!live())return;
       if(act.type==='play'){
         const order=act.ix.slice().sort((a,b)=>b-a),cards=act.ix.map(k=>s.hand[k]);order.forEach(k=>s.hand.splice(k,1));
