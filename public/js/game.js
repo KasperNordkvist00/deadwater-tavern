@@ -425,6 +425,11 @@ function refresh(){
   $('playBtn').disabled=!(mine&&!S.mustCall&&n>=1);
   $('playBtn').textContent=n?`Throw ${n} as ${NAME[S.table]}`:'Throw cards';
   $('liarBtn').disabled=!(mine&&S.last&&S.last.by!==0);
+  const cl=$('claim');cl.hidden=!S.table||mode==='select';
+  if(S.table){$('ctable').textContent=`${NAME[S.table]} table`;
+    if(S.last&&P[S.last.by]){$('cwho').textContent=me0(S.last.by)?'You':P[S.last.by].name;$('cwhat').innerHTML=`claims <b>${S.last.n} \u00d7 ${esc(NAME[S.table])}</b>`}
+    else{$('cwho').textContent='Waiting for';$('cwhat').innerHTML='the first claim'}}
+  $('ctrls').hidden=!(mine&&FINE);
   $('chip').innerHTML=S.table?`Round ${S.round} · Table: <b>${NAME[S.table]}</b>${NET.table&&NET.code?` · Code <b>${esc(NET.code)}</b>`:''}`:'';
   if(P[0]&&seated&&cast[0])$('me').innerHTML=`<b>${esc(NET.table?P[0].name:cast[0].name)}</b> <span class="dots">${dots(P[0].pulls)}</span>`;
 }

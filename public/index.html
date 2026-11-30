@@ -145,6 +145,14 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .blist li.me{border-color:var(--brass)}
 .blist li b{color:var(--brass);font-weight:600;white-space:nowrap}
 .muted{color:var(--dim)}
+.claim{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 74px);background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:10px;padding:8px 14px;min-width:170px}
+.ctable{font:400 22px/1 'Pirata One',serif;color:var(--brass)}
+.cwho{font-weight:800;margin-top:6px}
+.cwhat{color:var(--dim);font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.cwhat b{color:var(--ink);font-size:16px;letter-spacing:0}
+.ctrls{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 100px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:4px;text-align:right;font-size:13px}
+.ctrls b{font:400 20px/1 'Pirata One',serif;color:var(--brass)}
+@media(max-width:600px){.claim{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 140px);padding:6px 10px;min-width:0}.ctable{font-size:18px}.ctrls{display:none}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:400 40px 'Pirata One',serif;color:var(--brass);background:#070403}
 @media(max-width:600px){.status{top:calc(env(safe-area-inset-top,0px) + 92px);font-size:14px}.btn{padding:0 16px;min-height:46px}.keys{display:none}.tools .ghost{padding:6px 8px;font-size:12px}}
 </style>
@@ -193,6 +201,8 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
     <div class="tools"><button class="ghost" id="helpBtn">How to play</button><button class="ghost" id="mute">Sound</button><button class="ghost" id="newGame">New game</button><button class="ghost" id="menuBtn">Menu</button></div></div>
   <div id="tags"></div>
   <div class="status" id="status"></div>
+  <div class="claim" id="claim" hidden><div class="ctable" id="ctable"></div><div class="cwho" id="cwho"></div><div class="cwhat" id="cwhat"></div></div>
+  <div class="ctrls" id="ctrls" hidden><b>Your turn</b><span>Pick cards <kbd>click</kbd></span><span>Throw <kbd>Space</kbd></span><span>Call Liar <kbd>L</kbd></span></div>
   <div class="netbar" id="net" hidden></div>
   <div class="timer" id="timer" hidden></div>
   <div class="bottom">
