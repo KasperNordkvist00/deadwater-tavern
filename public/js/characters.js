@@ -212,11 +212,12 @@ function handPart(sp,side,grip){
   const f=(x,y,z)=>{x*=side;let d=SD.ell(x,y,z,0,-.05,0,.044,.052,.024);
     const FX=[-.03,-.0102,.0102,.03],LEN=[.88,1,.96,.84];
     for(let k=0;k<4;k++){const fx=FX[k],l=LEN[k];let a,b2;
-      if(grip){a=[fx,-.09-.018*l,.03*l];b2=[fx*.95,-.09-.004*l,.058*l]}else{a=[fx*1.05,-.09-.035*l,.01];b2=[fx*1.08,-.09-.06*l,.028]}
+      if(grip===2){a=[fx*1.12,-.09-.036*l,-.004];b2=[fx*1.22,-.09-.064*l,-.01]}
+      else if(grip){a=[fx,-.09-.018*l,.03*l];b2=[fx*.95,-.09-.004*l,.058*l]}else{a=[fx*1.05,-.09-.035*l,.01];b2=[fx*1.08,-.09-.06*l,.028]}
       let fd=SD.cap(x,y,z,fx,-.083,0,a[0],a[1],a[2],.0122,.0112);fd=SD.smin(fd,SD.sph(x,y,z,a[0],a[1],a[2],.0128),.004);fd=SD.smin(fd,SD.cap(x,y,z,a[0],a[1],a[2],b2[0],b2[1],b2[2],.0112,.0098),.004);
       if(toad)fd=SD.smin(fd,SD.sph(x,y,z,b2[0],b2[1],b2[2],.015),.006);
       d=SD.smin(d,fd,k===0||k===3?.01:.008)}
-    const t=grip?[[.036,-.035,.014],[.052,-.06,.045],[.035,-.08,.066]]:[[.036,-.035,.012],[.06,-.065,.03],[.06,-.09,.045]];
+    const t=grip===2?[[.036,-.035,.014],[.044,-.056,.04],[.026,-.072,.054]]:grip?[[.036,-.035,.014],[.052,-.06,.045],[.035,-.08,.066]]:[[.036,-.035,.012],[.06,-.065,.03],[.06,-.09,.045]];
     d=SD.smin(d,SD.cap(x,y,z,t[0][0],t[0][1],t[0][2],t[1][0],t[1][1],t[1][2],.015,.012),.012);
     d=SD.smin(d,SD.cap(x,y,z,t[1][0],t[1][1],t[1][2],t[2][0],t[2][1],t[2][2],.012,.0105),.006);
     d=SD.smin(d,SD.cap(x,y,z,0,.02,0,0,-.02,0,.034,.038),.02);
@@ -224,7 +225,7 @@ function handPart(sp,side,grip){
   const col=(x,y,z)=>{let c=FU;const xs=x*side;if(z>.012&&y<-.02)c=mixc(FU,PAD,.85);
     if(y<-.085){const g=Math.abs(((xs+.04)/.0204)%1-.5);if(g<.12)c=mixc(c,[0,0,0],.35)}
     if(y<-.13||(grip&&z>.05&&y<-.09))c=mixc(c,NL,.55);return furGrain(x,y,z,c,.2)};
-  return part(`hand-${sp.id}-${side}-${grip?1:0}`,()=>sculpt(f,col,[-.09,-.18,-.04,.09,.07,.1],.0045),skinMat(sp));
+  return part(`hand-${sp.id}-${side}-${grip|0}`,()=>sculpt(f,col,[-.09,-.18,-.04,.09,.07,.1],.0045),skinMat(sp));
 }
 
 /* ---------- arms with two-bone IK ---------- */
@@ -238,8 +239,9 @@ function makeArm(s,sp,coat,acc){
   el.add(sph(.056,coat,0,0,0,18));el.add(sleeve(L2,.056,.047,coat));
   const cuff=torus(.049,.016,acc,0,-L2+.015,0);cuff.rotation.x=Math.PI/2;el.add(cuff);
   const paw=new THREE.Group();paw.position.y=-L2;el.add(paw);
-  const rest=handPart(sp,s,false),grip=handPart(sp,s,true);paw.add(rest,grip);grip.visible=false;
-  return{sh:sh_,el,paw,rest,grip,s};
+  const rest=handPart(sp,s,0),grip=handPart(sp,s,1);paw.add(rest,grip);grip.visible=false;
+  let fanH=null;if(s<0){fanH=handPart(sp,s,2);fanH.visible=false;paw.add(fanH)}
+  return{sh:sh_,el,paw,rest,grip,fanH,s};
 }
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_c=new THREE.Vector3(),_d=new THREE.Vector3(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_m=new THREE.Matrix4(),DOWN=new THREE.Vector3(0,-1,0);
 function handQ(F,Pn,out){ // fingers along F, palm facing Pn (both in body space)
@@ -259,7 +261,7 @@ function ikArm(arm,T,pole,HQ){
 // poses, in body space: hand target, fingers direction, palm normal
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const POSE={
-  holdL:{T:V(-.07,.39,.37),F:V(.3,1,.15),P:V(.2,0,-1)},
+  holdL:{T:V(-.07,.37,.37),F:V(.35,1,.05),P:V(.15,-.1,-1)},
   restR:{T:V(.14,.31,.42),F:V(-.35,-.15,1),P:V(0,-1,.1)},
   reachR:{T:V(.05,.32,.66),F:V(0,-.25,1),P:V(0,-1,0)},
   raiseR:{T:V(.2,.8,.1),F:V(-.1,1,.3),P:V(-1,0,0)}
@@ -268,11 +270,12 @@ const POLE_L=V(-1,-1,-.5).normalize(),POLE_R=V(1,-1,-.5).normalize();
 
 /* ---------- build ---------- */
 function seatedChair(root){
-  root.add(box(.52,.05,.46,MAT.wood,0,.46,-.08));
+  const n0=root.children.length;root.add(box(.52,.05,.46,MAT.wood,0,.46,-.08));
   for(const x of[-.22,.22])root.add(box(.05,.8,.05,MAT.wood,x,.85,-.3));
   root.add(box(.5,.08,.04,MAT.wood,0,1.22,-.3));
   for(const y of[.75,.95])root.add(box(.46,.05,.03,MAT.wood,0,y,-.3));
   for(const[x,z]of[[-.22,-.29],[.22,-.29],[-.22,.12],[.22,.12]])root.add(cyl(.022,.019,.46,MAT.wood,x,.23,z,8));
+  root.children.slice(n0).forEach(o=>o.userData.chair=true);
 }
 function buildChar(sp){
   const c={sp,root:new THREE.Group(),eyes:[],brows:[],jaw:new THREE.Group(),phase:Math.random()*6,pouch:null,
@@ -300,10 +303,12 @@ function buildChar(sp){
   c.HQ={L:new THREE.Quaternion(),R:new THREE.Quaternion(),t:new THREE.Quaternion()};
   pose(c);return c;
 }
-const _T=new THREE.Vector3(),_F=new THREE.Vector3(),_P=new THREE.Vector3(),_qa=new THREE.Quaternion(),_qb=new THREE.Quaternion(),ANCHOR=new THREE.Vector3(0,-.075,.032);
+const _T=new THREE.Vector3(),_F=new THREE.Vector3(),_P=new THREE.Vector3(),_qa=new THREE.Quaternion(),_qb=new THREE.Quaternion(),ANCHOR=new THREE.Vector3(0,-.062,.03);
 function blendPose(A,B,k,T,F,P){T.lerpVectors(A.T,B.T,k);F.lerpVectors(A.F,B.F,k);P.lerpVectors(A.P,B.P,k)}
 function pose(c){
   const a=c.a,t=performance.now()/1000,rub=a.idleType==='rub'&&a.idleT>0?Math.sin(t*11)*.03:0,br=Math.sin(t*1.7+c.phase)*.004;
+  if(c.custom){const o=c.custom(c,t);ikArm(c.armL,o.L.T,POLE_L,handQ(o.L.F,o.L.P,c.HQ.L));ikArm(c.armR,o.R.T,POLE_R,handQ(o.R.F,o.R.P,c.HQ.R));
+    c.armL.grip.visible=!!o.L.g;c.armL.rest.visible=!o.L.g;if(c.armL.fanH)c.armL.fanH.visible=false;c.armR.grip.visible=!!o.R.g;c.armR.rest.visible=!o.R.g;return}
   // left paw holds the cards
   _T.copy(POSE.holdL.T);_T.y+=br+(a.idleType==='cards'&&a.idleT>0?.03:0);_T.x+=rub;
   ikArm(c.armL,_T,POLE_L,handQ(POSE.holdL.F,POSE.holdL.P,c.HQ.L));
@@ -312,7 +317,7 @@ function pose(c){
   if(a.raise>0){_T.lerp(POSE.raiseR.T,a.raise);_F.lerp(POSE.raiseR.F,a.raise);_P.lerp(POSE.raiseR.P,a.raise)}
   ikArm(c.armR,_T,POLE_R,handQ(_F,_P,c.HQ.R));
   const g=a.raise>.3;c.armR.grip.visible=g;c.armR.rest.visible=!g;
-  c.armL.grip.visible=true;c.armL.rest.visible=false;
+  c.armL.fanH.visible=true;c.armL.grip.visible=false;c.armL.rest.visible=false;
   // keep the card fan in the left paw
   c.body.updateMatrixWorld(true);c.armL.paw.localToWorld(_T.copy(ANCHOR));c.body.worldToLocal(_T);c.fanPivot.position.copy(_T);
 }
@@ -368,14 +373,19 @@ function placeChar(c,seat){c.root.position.set(seat[0],0,seat[1]);c.root.lookAt(
 function headPos(c,out){c.head.getWorldPosition(out);out.y+=.15;return out}
 
 /* ---------- first-person paws ---------- */
+// L: the group origin is where the fan pivots; the palm sits just behind the cards and the thumb presses on the front.
+// R: a pinching hand that comes in to take cards and throw them.
+const FP_ANCHOR=new THREE.Vector3(0,-.062,.028);
 function buildPaws(sp){
   const coat=rimify(M('#ffffff',{map:clothTex(sp.coat),roughness:.85}),.08),acc=M(sp.accent,{metalness:.5,roughness:.4});
-  const make=s=>{const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);
-    inner.add(handPart(sp,s,true));
-    const sl=sleeve(.32,.05,.06,coat);sl.rotation.x=Math.PI;inner.add(sl);
+  const make=(s,variant,F,Pn)=>{const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);
+    const hm=handPart(sp,s,variant);inner.add(hm);
+    const sl=sleeve(.34,.05,.062,coat);sl.rotation.x=Math.PI;inner.add(sl);
     const cuff=torus(.05,.014,acc,0,.012,0);cuff.rotation.x=Math.PI/2;inner.add(cuff);
-    handQ(new THREE.Vector3(-s*.2,1,0),new THREE.Vector3(0,0,1),inner.quaternion);g.scale.setScalar(.58);return g};
-  return{L:make(-1),R:make(1)};
+    handQ(F,Pn,inner.quaternion);
+    if(variant===2)inner.position.copy(FP_ANCHOR).applyQuaternion(inner.quaternion).negate();
+    g.scale.setScalar(.6);return g};
+  return{L:make(-1,2,new THREE.Vector3(.38,1,0),new THREE.Vector3(0,0,1)),R:make(1,1,new THREE.Vector3(-.35,1,-.25),new THREE.Vector3(0,0,-1))};
 }
 // sculpting takes a moment per character; do it ahead of time, one part per frame
 function prewarmChars(list){let i=0;const next=()=>{if(i>=list.length)return;const sp=list[i++];try{const c=buildChar(sp);buildPaws(sp)}catch(e){console.error(e)}setTimeout(next,30)};setTimeout(next,50)}
