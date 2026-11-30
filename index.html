@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Deadwater Tavern: a first-person bluffing card game with animal sailors and a six-chamber revolver.">
+<style>html,body{margin:0;padding:0}</style>
+</head>
+<body>
+<title>Deadwater Tavern</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a tense first-person 3D bluffing game
+   IDEA a lamp-lit card table in a harbour tavern at night, animal sailors with revolvers
+   PICTURE the full-screen 3D scene; HUD stays thin around it
+   COLOUR near-black, warm lamp, green felt, brass #d9a441, blood red #d8322a
+   TYPE Pirata One display + Inter text
+   LAYOUT full-bleed canvas; top bar, status, bottom action bar, tags above heads */
+:root{color-scheme:dark;--ink:#f3ead8;--dim:#b9ad94;--brass:#d9a441;--red:#d8322a;--panel:rgba(22,15,10,.86);--line:#3d2c1d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#070403;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font-family:inherit}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px))}
+h1{font:400 clamp(24px,3.6vw,34px)/1 'Pirata One',serif;margin:0;color:var(--brass);text-shadow:0 2px 10px #000}
+.chip{background:var(--panel);border:1px solid #d9a44155;border-radius:999px;padding:4px 12px;font-weight:600;font-size:13px;white-space:nowrap}
+.chip:empty{display:none}
+.chip b{color:var(--brass)}
+.tools{margin-left:auto;display:flex;gap:6px}
+.ghost{pointer-events:auto;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 11px;font-weight:600;font-size:13px;cursor:pointer}
+.ghost:hover{border-color:var(--brass)}
+.status{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 58px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 16px;text-align:center;font-weight:600;max-width:min(560px,calc(100% - 28px));width:max-content}
+.status em{color:var(--brass);font-style:normal}
+.status:empty{display:none}
+.bottom{position:absolute;left:0;right:0;bottom:0;display:grid;justify-items:center;gap:8px;padding:0 14px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.me{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.me b{color:var(--brass);margin-right:4px}
+.dots{letter-spacing:1px;color:var(--dim)}
+.btn{pointer-events:auto;min-height:48px;padding:0 22px;border-radius:12px;border:0;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 4px 16px #000b;transition:transform .1s,opacity .2s}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+.play{background:var(--brass);color:#22160a}
+.liar{background:var(--red);color:#fff;font:400 25px 'Pirata One',serif;letter-spacing:.03em}
+.ghost2{background:#2a1d13;color:var(--ink);border:1px solid var(--line)}
+#emotes{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.emo{pointer-events:auto;background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
+.emo:hover{color:var(--ink);border-color:var(--brass)}
+#myBub{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:#f6efdf;color:#1b1410;font-weight:800;font-size:13px;padding:3px 10px;border-radius:10px;white-space:nowrap}
+.keys{color:#8c7f68;font-size:11.5px}
+.spect .actions .btn,.spect #emotes,.spect .keys{display:none}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-100%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px;text-align:center;white-space:nowrap;font-size:12px;color:var(--dim);transition:border-color .2s}
+.tag b{font-size:14px;color:var(--ink);margin-right:5px}
+.tag small{font-size:11px;color:#8c7f68}
+.tag .info{display:block}
+.tag.turn{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.tag.dead{opacity:.45}
+.tag[data-edge=l]::before,.tag[data-edge=r]::after{position:absolute;top:50%;transform:translateY(-50%);color:var(--brass);font-size:22px;font-weight:800}
+.tag[data-edge=l]::before{content:'‹';left:-16px}.tag[data-edge=r]::after{content:'›';right:-16px}
+.bub{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#f6efdf;color:#1b1410;font-weight:800;font-size:13px;padding:3px 10px;border-radius:10px;white-space:nowrap}
+.bub.liar{background:var(--red);color:#fff}
+.bub:empty{display:none}
+/* character select */
+#select{position:fixed;left:0;right:0;bottom:0;display:grid;justify-items:center;padding:0 14px calc(env(safe-area-inset-bottom,0px) + 16px);pointer-events:none}
+.pick{pointer-events:auto;background:var(--panel);border:1px solid #d9a44166;border-radius:20px;padding:16px 18px;width:min(460px,100%);display:grid;gap:8px;justify-items:center;text-align:center;box-shadow:0 20px 60px #000}
+.pick h2{font:400 clamp(36px,7vw,48px)/1 'Pirata One',serif;margin:0;color:var(--brass)}
+.pick .kind{color:var(--dim);font-weight:600;margin-top:-4px}
+.pick p{margin:0;color:var(--ink)}
+.pick .tell{color:#8c7f68;font-size:13px}
+.prow{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px;width:100%}
+.arrow{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:#2a1d13;color:var(--brass);font-size:22px;cursor:pointer}
+.arrow:hover{border-color:var(--brass)}
+#pDots{display:flex;gap:6px}#pDots i{width:7px;height:7px;border-radius:50%;background:#4a3a28}#pDots i.on{background:var(--brass)}
+.title{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;pointer-events:none}
+.title h1{font-size:clamp(40px,8vw,72px)}
+.title p{margin:4px 0 0;color:var(--dim);text-shadow:0 2px 8px #000}
+/* overlays */
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#000a;z-index:5}
+.box{background:#1d140e;border:2px solid var(--brass);border-radius:20px;padding:24px 22px;max-width:460px;width:100%;display:grid;gap:12px;justify-items:center;text-align:center;box-shadow:0 20px 60px #000}
+.box h2{font:400 clamp(40px,8vw,54px)/1 'Pirata One',serif;margin:0;color:var(--brass)}
+.box h2.red{color:var(--red)}
+.box p{margin:0;color:var(--dim)}
+.box .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.help{text-align:left;justify-items:stretch;max-height:calc(100vh - 32px);overflow:auto}
+.help h3{margin:6px 0 0;color:var(--brass);font:400 24px 'Pirata One',serif}
+.help ul{margin:0;padding-left:18px;color:var(--dim);font-size:14px;display:grid;gap:4px}
+.help b{color:var(--ink)}
+kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 5px;font:600 12px Inter;color:var(--ink)}
+.snd{justify-items:stretch;text-align:left}
+.snd label{display:grid;gap:6px;color:var(--dim);font-weight:600;font-size:14px}
+.snd label.chk{display:flex;align-items:center;gap:8px}
+.snd input[type=range]{width:100%;accent-color:#d9a441;height:28px}
+.snd input[type=checkbox]{width:20px;height:20px;accent-color:#d9a441}
+.friends{background:#2a1d13;color:var(--ink);border:1px solid var(--brass)}
+.pick .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.pick .small{margin:0;color:var(--dim);font-size:13.5px}
+.pick .small b{color:var(--ink)}
+.wide{width:100%}
+.fld{display:grid;gap:6px;width:100%;text-align:left;color:var(--dim);font-weight:600;font-size:13px}
+.pick input{font:16px Inter;background:#120c08;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px}
+.pick input:focus{outline:2px solid var(--brass);outline-offset:1px}
+.or{color:#8c7f68;font-size:13px}
+.joinrow{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%}
+.msg{margin:0;color:var(--brass);font-size:13.5px;min-height:1.2em}
+.back{pointer-events:auto}
+.code{font:400 44px/1 'Pirata One',serif;color:var(--brass);letter-spacing:.04em;user-select:text;-webkit-user-select:text}
+.seats{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:6px;text-align:left}
+.seats li{background:#120c08;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;color:var(--dim)}
+.seats li b{color:var(--ink)}
+.seats li.bot{border-style:dashed;color:#8c7f68}
+.trigger{pointer-events:auto;position:relative;overflow:hidden;min-height:64px;min-width:min(340px,90vw);border-radius:16px;border:2px solid var(--red);background:#2a0c0a;color:#fff;cursor:pointer;display:grid;place-items:center;padding:8px 20px;touch-action:none;box-shadow:0 0 30px #d8322a66}
+.trigger b{position:relative;font:400 26px 'Pirata One',serif;letter-spacing:.03em}
+.trigger small{position:relative;color:#f0b8a8;font-size:12px}
+.tfill{position:absolute;inset:0;background:var(--red);transform-origin:left;transform:scaleX(0)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:400 40px 'Pirata One',serif;color:var(--brass);background:#070403}
+@media(max-width:600px){.status{top:calc(env(safe-area-inset-top,0px) + 92px);font-size:14px}.btn{padding:0 16px;min-height:46px}.keys{display:none}.tools .ghost{padding:6px 8px;font-size:12px}}
+</style>
+
+<canvas id="c"></canvas>
+<div id="loading">Lighting the lamps…</div>
+
+<div id="select" hidden>
+  <div class="title"><h1>Deadwater Tavern</h1><p>Pick who takes the empty chair.</p></div>
+  <div class="pick" id="pickCard">
+    <div class="prow"><button class="arrow" id="prev" aria-label="Previous character">‹</button>
+      <div><h2 id="pName"></h2><div class="kind" id="pKind"></div></div>
+      <button class="arrow" id="next" aria-label="Next character">›</button></div>
+    <p id="pBlurb"></p><div class="tell" id="pTell"></div><div id="pDots"></div>
+    <div class="row"><button class="btn play" id="solo">Play solo</button><button class="btn friends" id="friends">Play with friends</button></div>
+  </div>
+  <div class="pick" id="online" hidden>
+    <h2>Play with friends</h2>
+    <p class="small">Up to four players at one table. Bots fill any empty seats.</p>
+    <label class="fld">Your name at the table<input id="nick" maxlength="16" autocomplete="off"></label>
+    <button class="btn play wide" id="create">Start a new table</button>
+    <div class="or">or join a friend's table</div>
+    <div class="joinrow"><input id="code" maxlength="12" placeholder="Table code, e.g. reef42" autocomplete="off" aria-label="Table code"><button class="btn friends" id="join">Join</button></div>
+    <p class="msg" id="netMsg" role="status"></p>
+    <button class="ghost back" id="onlineBack">Back</button>
+  </div>
+  <div class="pick" id="lobby" hidden>
+    <h2>Your table</h2>
+    <p class="small">Table code</p>
+    <div class="code" id="lobbyCode"></div>
+    <p class="small">Friends open this same page, pick a character, choose <b>Play with friends</b> and type the code.</p>
+    <ul class="seats" id="lobbyList"></ul>
+    <p class="small" id="lobbyNote"></p>
+    <button class="btn play wide" id="lobbyStart">Deal the cards</button>
+    <p class="msg" id="lobbyWait"></p>
+    <button class="ghost back" id="lobbyLeave">Leave table</button>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div class="top"><h1>Deadwater Tavern</h1><span class="chip" id="chip"></span>
+    <div class="tools"><button class="ghost" id="helpBtn">How to play</button><button class="ghost" id="mute">Sound</button><button class="ghost" id="newGame">New game</button><button class="ghost" id="menuBtn">Menu</button></div></div>
+  <div id="tags"></div>
+  <div class="status" id="status"></div>
+  <div class="bottom">
+    <div id="emotes"></div>
+    <button class="trigger" id="trigger" hidden><span class="tfill" id="trigFill"></span><b>Hold to pull the trigger</b><small id="trigT"></small></button>
+    <div class="actions">
+      <div class="me" id="meWrap"><span id="myBub" hidden></span><span id="me"></span></div>
+      <button class="btn play" id="playBtn" disabled>Play cards</button>
+      <button class="btn liar" id="liarBtn" disabled>Liar!</button>
+    </div>
+    <div class="keys"><kbd>1</kbd>–<kbd>5</kbd> pick · <kbd>Enter</kbd> play · <kbd>L</kbd> liar · <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> talk · drag or <kbd>A</kbd><kbd>D</kbd> to look</div>
+  </div>
+</div>
+
+<div class="ov" id="help" hidden><div class="box help">
+  <h2>How to play</h2>
+  <h3>The table</h3>
+  <ul><li><b>Deck:</b> 6 Crowns, 6 Skulls, 6 Anchors and 2 Wilds. Wilds count as anything.</li>
+  <li>Each round everyone gets 5 cards and a <b>table card</b> is drawn.</li>
+  <li>On your turn, play <b>1–3 cards face down</b> and claim they all match the table card. Or call <b>Liar!</b> on the last play.</li>
+  <li>Whoever was wrong lifts their revolver: <b>1 bullet, 6 chambers</b>, and the odds worsen every pull. Last sailor alive wins.</li>
+  <li><b>Lost a call?</b> The revolver comes up. Press and <b>hold</b> the trigger button (or <kbd>Space</kbd>) to squeeze. You have 15 seconds.</li>
+  <li>Every sailor has a <b>tell</b> when bluffing: glancing away, blinking fast or fidgeting. Watch them, or needle them with “You're bluffing.”</li></ul>
+  <h3>Controls</h3>
+  <ul><li>Tap or click cards to pick them, then <b>Play</b>. Keys <kbd>1</kbd>–<kbd>5</kbd> and <kbd>Enter</kbd>.</li>
+  <li><kbd>L</kbd> calls Liar. <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> say your lines.</li>
+  <li>Drag to look around, or <kbd>A</kbd> / <kbd>D</kbd>. Double-click or <kbd>S</kbd> to face the table. <kbd>M</kbd> mutes.</li></ul>
+  <h3>Playing with friends</h3>
+  <ul><li>Share this page with your friends from the Share menu. They need to be signed in to Claude.</li>
+  <li>One of you picks <b>Play with friends</b> and starts a table, then tells the others the table code. Bots fill empty seats.</li>
+  <li>Your cards are encrypted so only your page can read them.</li></ul>
+  <button class="btn play" id="helpClose">Back to the table</button>
+</div></div>
+
+<div class="ov" id="snd" hidden><div class="box snd">
+  <h2>Sound</h2>
+  <label>Music<input type="range" id="v-music" min="0" max="100"></label>
+  <label>Effects and voices<input type="range" id="v-sfx" min="0" max="100"></label>
+  <label>Tavern ambience<input type="range" id="v-amb" min="0" max="100"></label>
+  <label class="chk"><input type="checkbox" id="v-mute"> Mute everything <kbd>M</kbd></label>
+  <button class="btn play" id="sndClose">Done</button>
+</div></div>
+<div class="ov" id="ov" hidden><div class="box" id="box"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/net.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/game.js"></script>
+
+</body>
+</html>
