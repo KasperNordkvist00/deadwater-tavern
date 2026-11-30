@@ -184,8 +184,8 @@ const flashL=new THREE.PointLight(0xffd090,0,5,2);scene.add(flashL);
 const smokeTex=canvasTex(256,256,(x,w,h)=>{for(let i=0;i<60;i++){const X=w/2+(Math.random()-.5)*w*.5,Y=h/2+(Math.random()-.5)*h*.5,R=20+Math.random()*60,g=x.createRadialGradient(X,Y,0,X,Y,R);
   g.addColorStop(0,'rgba(255,240,220,.08)');g.addColorStop(1,'rgba(255,240,220,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}});
 const smoke=[];
-for(let i=0;i<(MOBILE?5:9);i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.4),new THREE.MeshBasicMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:.35+Math.random()*.25,color:0xffd2a0,blending:THREE.AdditiveBlending,fog:false}));
-  m.position.set((Math.random()-.5)*2.2,1.35+Math.random()*.9,(Math.random()-.5)*2.2);m.userData={s:.02+Math.random()*.03,ph:Math.random()*6};m.renderOrder=2;scene.add(m);smoke.push(m)}
+for(let i=0;i<(MOBILE?5:9);i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.4),new THREE.MeshBasicMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:.05+Math.random()*.05,color:0xc8b49a,fog:false}));
+  m.position.set((Math.random()-.5)*2.6,1.05+Math.random()*.7,(Math.random()-.5)*2.6);m.userData={s:.02+Math.random()*.03,ph:Math.random()*6};m.renderOrder=2;scene.add(m);smoke.push(m)}
 
 function sceneUpdate(t,dt){
   const a=dust.geometry.attributes.position;

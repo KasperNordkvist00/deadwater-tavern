@@ -29,7 +29,7 @@ function publish(){
 }
 function engEmit(ev){ev.id=++ENG.ev;ENG.log.push(ev);if(ENG.log.length>14)ENG.log.shift();publish();consume(ev)}
 async function sealHand(i){const s=ENG.seats[i];if(!ENG.online||s.kind!=='remote'||!s.pk)return;
-  try{ENG.sealed[s.pid]={v:ENG.hv,x:await seal(s.pk,s.hand.map(c=>CODE[c]).join(''))}}catch(e){console.error(e)}}
+  try{ENG.sealed[s.pid]={v:ENG.hv,k:s.pk.slice(-12),x:await seal(s.pk,s.hand.map(c=>CODE[c]).join(''))}}catch(e){console.error(e)}}
 function engStop(){ENG.run++;ENG.on=false;ENG.wait=null}
 const nextOf=i=>{const n=ENG.seats.length;let j=i;do{j=(j+1)%n}while(!ENG.seats[j].alive&&j!==i);return j};
 
