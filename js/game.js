@@ -111,13 +111,14 @@ function onNetStatus(){if(mode==='select')return;const off=NET.table&&NET.status
 async function onHostState(st,hpk){
   if(!st||typeof st!=='object'||!st.g||!Array.isArray(st.seats)||!Array.isArray(st.log))return;
   CL.hostPk=String(hpk||'');
-  if(st.g!==CL.g){CL.g=st.g;CL.hv=0;CL.hand=[];CL.seats=st.seats;Q=[];
+  if(st.g!==CL.g){CL.g=st.g;CL.hv=0;CL.hx='';CL.hand=[];CL.seats=st.seats;Q=[];
     // joining mid-game: start from this round's deal instead of replaying everything
     const deal=[...st.log].reverse().find(e=>e&&e.t==='deal');CL.lastEv=st.log.length&&st.log[0].id!==1?(deal?deal.id-1:st.log[st.log.length-1].id):0;
     if(mode==='select')enterGame();if(CL.lastEv>0||!st.log.length)consume({t:'start'})}
   CL.seats=st.seats;
   const mine=st.h&&st.h[PID];
-  if(mine&&mine.v>CL.hv){try{const txt=await unseal(CL.hostPk,mine.x);if(mine.v>CL.hv){CL.hv=mine.v;CL.hand=[...txt].map(c=>DECODE[c]).filter(Boolean);CL.waiters.splice(0).forEach(f=>f())}}catch(e){console.error(e)}}
+  // only open a hand sealed for this page's current key (after a reconnect the host re-seals it)
+  if(mine&&mine.k===NET.pkB64.slice(-12)&&mine.x!==CL.hx){try{const txt=await unseal(CL.hostPk,mine.x);if(mine.x!==CL.hx){CL.hx=mine.x;CL.hv=Math.max(CL.hv,mine.v);CL.hand=[...txt].map(c=>DECODE[c]).filter(Boolean);CL.waiters.splice(0).forEach(f=>f())}}catch(e){console.error(e)}}
   for(const ev of st.log)if(ev&&ev.id>CL.lastEv){CL.lastEv=ev.id;consume(ev)}
 }
 function onRemoteEmote(pid,k){

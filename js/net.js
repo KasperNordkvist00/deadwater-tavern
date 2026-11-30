@@ -3,7 +3,7 @@
 // players' carry their moves. Seats belong to a player id that survives reloads and dropped connections.
 // Each player's hand is encrypted for them alone (ECDH + AES-GCM), so no other page and no server can read it.
 const NET={table:null,peer:null,role:null,code:'',nick:'',actSeq:0,emoSeq:0,lastAct:{},lastEmo:{},lastSt:null,hostSeen:false,chain:Promise.resolve(),unsub:null,keys:null,pkB64:'',status:'off'};
-const CL={g:null,seats:null,lastEv:0,hv:0,hand:[],waiters:[],hostPk:''};
+const CL={g:null,seats:null,lastEv:0,hv:0,hx:'',hand:[],waiters:[],hostPk:''};
 const PID=(()=>{try{let p=localStorage.getItem('dt-pid');if(!p){p=Math.random().toString(36).slice(2,12);localStorage.setItem('dt-pid',p)}return p}catch(e){return Math.random().toString(36).slice(2,12)}})();
 
 /* ---------- transport: Supabase Realtime presence ---------- */
@@ -48,11 +48,48 @@ function supaRoom(){
       async leave(){live=false;try{await ch.untrack();await client.removeChannel(ch)}catch(e){}}};
   }};
 }
+// Fallback when Supabase is not configured: the site's own relay at /api/room (a Netlify function), polled about once a second.
+function httpRoom(){
+  const api='/api/room';
+  return{async join(name){
+    const peer=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+    let pres={},snap=[],alive=true,pushT=null;const L=[],others=new Map(),seenJs=new Map();
+    const meP=()=>Object.freeze({peer,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:Object.freeze(Object.assign({},pres)),updatedAt:Date.now()});
+    const fire=(joined,left,updated)=>{snap=Object.freeze([meP(),...others.values()]);const ch={peers:snap,joined,left,updated};L.forEach(f=>{try{f(ch)}catch(e){console.error(e)}})};
+    const post=body=>fetch(api,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),keepalive:true});
+    async function push(){pushT=null;if(!alive)return;try{await post({code:name,peer,presence:pres})}catch(e){}}
+    const schedule=()=>{if(!pushT)pushT=setTimeout(push,120)};
+    async function poll(){
+      if(!alive)return;
+      try{const r=await fetch(`${api}?code=${encodeURIComponent(name)}`,{cache:'no-store'});
+        if(r.ok){const d=await r.json(),seen=new Set(),joined=[],updated=[],left=[];
+          for(const x of d.peers||[]){if(!x||x.peer===peer||typeof x.peer!=='string')continue;seen.add(x.peer);const js=JSON.stringify(x.presence||{});
+            if(seenJs.get(x.peer)===js)continue;const had=others.has(x.peer);seenJs.set(x.peer,js);
+            const o=Object.freeze({peer:x.peer,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:Object.freeze(JSON.parse(js)),updatedAt:Date.now()});
+            others.set(x.peer,o);(had?updated:joined).push(o)}
+          for(const[k,o]of others)if(!seen.has(k)){others.delete(k);seenJs.delete(k);left.push(o)}
+          if(joined.length||updated.length||left.length)fire(joined,left,updated)}}catch(e){}
+      if(alive)setTimeout(poll,document.hidden?2500:800);
+    }
+    const beat=setInterval(push,5000);
+    const bye=()=>{if(!alive)return;alive=false;clearInterval(beat);try{navigator.sendBeacon(api,new Blob([JSON.stringify({code:name,peer,leave:true})],{type:'application/json'}))}catch(e){}};
+    addEventListener('pagehide',bye);
+    snap=Object.freeze([meP()]);await push();poll();
+    return{name,
+      presence(patch){for(const k in patch){if(patch[k]===null)delete pres[k];else pres[k]=JSON.parse(JSON.stringify(patch[k]))}
+        if(JSON.stringify(pres).length>6000)return Promise.reject({code:'invalid_argument'});fire([],[],[]);schedule();return Promise.resolve()},
+      peers(){return snap},
+      onPeers(f){L.push(f);setTimeout(()=>f({peers:snap,joined:snap,left:[],updated:[]}),0);return()=>{const i=L.indexOf(f);if(i>=0)L.splice(i,1)}},
+      emit(){return Promise.resolve()},on(){return()=>{}},connected(){return alive},onConnection(f){setTimeout(()=>f(alive),0);return()=>{}},
+      leave(){bye();removeEventListener('pagehide',bye);return Promise.resolve()}};
+  }};
+}
+
 const roomP=new Promise(res=>{
   if(typeof DT_CONFIG!=='undefined'&&DT_CONFIG.supabaseUrl&&DT_CONFIG.supabaseKey){res(supaRoom());return}
   let n=0;const tryIt=()=>{const c=window.claude;
     if(c&&typeof c.use==='function')Promise.resolve(c.use('room')).then(r=>res(r||null),()=>res(null));
-    else if(++n<15)setTimeout(tryIt,100);else res(null)};tryIt();
+    else if(++n<15)setTimeout(tryIt,100);else res(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?httpRoom():null)};tryIt();
 });
 
 /* ---------- crypto ---------- */
