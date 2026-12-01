@@ -474,11 +474,12 @@ addEventListener('keydown',e=>{
   if(k>='1'&&k<='5'){toggle(hand[+k-1]);return}
   if(k===' '||k==='enter'){e.preventDefault();doPlay()}
   if(k==='l')doLiar();
+  if(FINE&&mode==='seat'){if(k==='arrowleft'||k==='a')CAM.look=1;if(k==='arrowright'||k==='d')CAM.look=-1}
   if(!FINE){if(k==='arrowleft'||k==='a'){CAM.yawT=clamp(CAM.yawT+.45,-1.15,1.15);CAM.userT=performance.now()}if(k==='arrowright'||k==='d'){CAM.yawT=clamp(CAM.yawT-.45,-1.15,1.15);CAM.userT=performance.now()}}
   if(k==='m'){audio();setMuted(!AUD.muted);$('v-mute').checked=AUD.muted}
   if(k==='h'||k==='?')$('help').hidden=!$('help').hidden;
 });
-addEventListener('keyup',e=>{if(e.key===' ')trigUp();if(e.key.toLowerCase()==='c')peekKey=false});
+addEventListener('keyup',e=>{if(e.key===' ')trigUp();{const k=e.key.toLowerCase();if((k==='arrowleft'||k==='a')&&CAM.look===1||(k==='arrowright'||k==='d')&&CAM.look===-1)CAM.look=0}if(e.key.toLowerCase()==='c')peekKey=false});
 
 /* ---------- HUD ---------- */
 const tags=[1,2,3].map(()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<span class="bub"></span><b></b><small></small><span class="info"></span><span class="lbid"></span>';$('tags').appendChild(t);return t});
@@ -538,8 +539,13 @@ function cameraUpdate(t,dt,now){
   CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));
   const base=seatBase();
   if(FINE){
-    // look where the mouse points; hold still while picking cards
-    if(!CAM.overHand&&!trig.on){CAM.yawT=-clamp(deadzone(CAM.px),-1,1)*1.0;CAM.pitchT=clamp(CAM.py*.5,-.18,.22)}
+    // a steady view: it eases toward whoever is acting, the mouse only adds a slight drift,
+    // and holding A/D or the arrow keys looks to the side (letting go drifts back)
+    let fy=0;const f=S.focus;
+    if(typeof f==='number'&&f>0&&SEAT[f])fy=Math.atan2(-(SEAT[f][0]-base.x),-(SEAT[f][1]-base.z))*.35;
+    if(CAM.look)fy=CAM.look*1.05;
+    const ty=fy-CAM.px*.07,tp=CAM.look?0:clamp(CAM.py*.05,-.06,.06),ka=1-Math.exp(-dt*(CAM.look?3.2:1.5));
+    CAM.yawT+=(ty-CAM.yawT)*ka;CAM.pitchT+=(tp-CAM.pitchT)*ka;
   }else if(now-CAM.userT>4000){
     let fy=0;const f=S.focus;
     if(typeof f==='number'&&f>0){fy=Math.atan2(-(SEAT[f][0]-base.x),-(SEAT[f][1]-base.z));fy*=cam.aspect<1.25?.95:.3}
@@ -601,3 +607,4 @@ Promise.all([fontsReady,rigsReady]).then(()=>refreshCardTextures()).catch(()=>{}
   renderCoins();showPick(0);panel('pickCard');setTimeout(()=>npcBuild([ROSTER[pick].id]),400);$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
   prewarmChars(ROSTER.slice(1));
 });
+addEventListener('blur',()=>{CAM.look=0;peekKey=false});
