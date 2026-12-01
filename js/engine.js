@@ -128,7 +128,7 @@ async function engRun(seats,opt){
         ENG.last={by:i,cards,n:cards.length};ENG.claimed+=cards.length;ENG.hv++;ENG.trust=0;await sealHand(i);
         const ev={t:'play',s:i,n:cards.length,ix:act.ix,hv:ENG.hv};
         if(s.kind==='ai'){const lie=cards.some(c=>!eTrue(c));if(Math.random()<.35)ev.x=pickLine(LINES.play);if(lie?Math.random()<.6:Math.random()<.12)ev.tl=1;if(Math.random()<.3)ev.md=lie?'smug':'happy'}
-        engEmit(ev);await sleep(1400);if(!live())return;i=nextOf(i);continue;
+        engEmit(ev);await sleep(1750);if(!live())return;i=nextOf(i);continue;
       }
       const ti=ENG.last.by,lie=ENG.last.cards.some(c=>!eTrue(c)),loser=lie?ti:i,tgt=ENG.seats[ti];
       engEmit({t:'call',s:i,tg:ti,x:s.kind==='ai'?pickLine(LINES.call):'Liar!'});await sleep(1100);if(!live())return;
