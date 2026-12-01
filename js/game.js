@@ -533,7 +533,9 @@ function frame(now){
 
 /* ---------- boot ---------- */
 const fontsReady=document.fonts?Promise.race([document.fonts.load("66px 'Pirata One'"),sleep(2500)]):Promise.resolve();
-fontsReady.then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
+// 3D-model characters load before the menu; one that fails to load is left out of the cast
+const rigsReady=Promise.all(Object.keys(RIG_SPECS).map(id=>Promise.race([rigLoad(id),sleep(25000).then(()=>{throw new Error('timeout')})]).catch(e=>{console.warn('model',id,e);RIG.failed[id]=1;const i=ROSTER.findIndex(r=>r.id===id);if(i>=0)ROSTER.splice(i,1)})));
+Promise.all([fontsReady,rigsReady]).then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
   renderCoins();showPick(0);panel('pickCard');setTimeout(()=>npcBuild([ROSTER[pick].id]),400);$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);
   prewarmChars(ROSTER.slice(1));
 });

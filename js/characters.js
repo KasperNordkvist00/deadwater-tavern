@@ -14,6 +14,8 @@ const ROSTER=[
    trait:{sus:.12,bluff:.3},tell:'blink',blurb:'Cheerful, chatty, dangerously lucky.'},
   {id:'cat',shirt:'#ece4d2',name:'Vesper',kind:'Cat',female:true,fur:'#9c9aa3',coat:'#5a1f2a',accent:'#d9a441',hat:'none',
    trait:{sus:.14,bluff:.35},tell:'look',blurb:'Sharp-eyed card sharp. Never blinks first.'},
+  {id:'bunny',model:1,shirt:'#a3141c',name:'Ruby',kind:'Rabbit',female:true,fur:'#efd3bd',coat:'#a3141c',accent:'#d9a441',hat:'none',
+   trait:{sus:.1,bluff:.45},tell:'look',blurb:'Glamorous, patient, never shows her hand.'},
   {id:'goat',shirt:'#d4c6a6',name:'Bram',kind:'Goat',fur:'#d9cdb4',coat:'#4b2c5e',accent:'#d9a441',hat:'none',
    trait:{sus:.15,bluff:.2},tell:'shake',blurb:'Stubborn. Will call you out of spite.'}
 ];
@@ -25,7 +27,8 @@ const LOOK={
   raccoon:{rough:.85,env:.12,pad:'#2a2526',light:'#e2ded6',nail:'#1d1b1b'},
   otter:{rough:.75,env:.18,pad:'#3a2416',light:'#d1ab84',nail:'#2a1a10'},
   goat:{rough:.85,env:.12,pad:'#8a7b6a',light:'#b9a28f',nail:'#6b5a44'},
-  cat:{rough:.82,env:.14,pad:'#c98a8e',light:'#ece6dc',nail:'#e8d8d2'}
+  cat:{rough:.82,env:.14,pad:'#c98a8e',light:'#ece6dc',nail:'#e8d8d2'},
+  bunny:{rough:.75,env:.15,pad:'#e8b0a6',light:'#f6e6d8',nail:'#a3141c'}
 };
 
 /* ---------- materials ---------- */
@@ -312,6 +315,7 @@ function seatedChair(root){
   root.children.slice(n0).forEach(o=>o.userData.chair=true);
 }
 function buildChar(sp){
+  if(sp.model&&typeof RIG!=='undefined'&&RIG.protos[sp.id])return buildRigChar(sp);
   const c={sp,root:new THREE.Group(),eyes:[],brows:[],jaw:new THREE.Group(),phase:Math.random()*6,pouch:null,
     a:{blink:2+Math.random()*3,blinking:0,talk:0,tell:0,tellType:null,lean:0,leanT:0,raise:0,flinch:0,laugh:0,dead:false,
        reach:0,grab:0,mood:'neutral',moodT:0,idle:3+Math.random()*4,idleType:null,idleT:0,lid:-.4,brow:0,browY:0,pup:1}};
@@ -361,6 +365,8 @@ function pose(c,dt){
     rg=a.raise>.3||(a.grab||0)>.55||(a.reach||0)>.2?1:0;
   }
   ease3(c.sm.L,_LT,_LF,_LP,k);ease3(c.sm.R,_T,_F,_P,a.raise>.5?Math.min(1,k*1.4):k);
+  if(c.rig){ikBones(c,c.armL,c.sm.L.T,POLE_L,handQ(c.sm.L.F,c.sm.L.P,c.HQ.L));ikBones(c,c.armR,c.sm.R.T,POLE_R,handQ(c.sm.R.F,c.sm.R.P,c.HQ.R));
+    if(lg===2){c.armL.paw.localToWorld(_T.copy(ANCHOR));c.body.worldToLocal(_T);c.fanPivot.position.copy(_T)}return}
   ikArm(c.armL,c.sm.L.T,POLE_L,handQ(c.sm.L.F,c.sm.L.P,c.HQ.L));
   ikArm(c.armR,c.sm.R.T,POLE_R,handQ(c.sm.R.F,c.sm.R.P,c.HQ.R));
   c.armR.grip.visible=!!rg;c.armR.rest.visible=!rg;
@@ -375,6 +381,7 @@ const MOODS={
 const IDLES={crow:'tilt',toad:'croak',walrus:'harrumph',raccoon:'rub',otter:'wiggle',goat:'chew',cat:'tilt'};
 const _v=new THREE.Vector3();
 function charUpdate(c,t,dt,target){
+  if(c.rig)return rigCharUpdate(c,t,dt,target);
   const a=c.a,k=1-Math.exp(-dt*12),ks=1-Math.exp(-dt*4);
   c.body.position.y=.5+Math.sin(t*1.7+c.phase)*.004;c.torso.scale.x=1+Math.sin(t*1.7+c.phase)*.006;
   a.moodT-=dt;if(a.moodT<0)a.mood='neutral';
