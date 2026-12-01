@@ -305,6 +305,7 @@ function ikArm(arm,T,pole,HQ){
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const POSE={
   holdL:{T:V(-.06,.36,.38),F:V(.35,1,.05),P:V(.15,-.1,-1)},
+  restL:{T:V(-.16,.31,.44),F:V(.35,-.15,1),P:V(0,-1,.1)},
   restR:{T:V(.16,.31,.44),F:V(-.35,-.15,1),P:V(0,-1,.1)},
   reachR:{T:V(.05,.33,.68),F:V(0,-.2,1),P:V(0,-1,0)},
   grabR:{T:V(-.01,.45,.35),F:V(-.2,1,.3),P:V(-1,0,-.3)},
@@ -364,6 +365,8 @@ function pose(c,dt){
     const look=a.idleType==='cards'&&a.idleT>0?1:0;
     _LT.copy(POSE.holdL.T);_LT.y+=br+look*.035+Math.sin(t*.7+c.phase)*.006;_LT.x+=rub+Math.sin(t*.53+c.phase)*.006;_LT.z-=look*.03;
     _LF.copy(POSE.holdL.F);_LP.copy(POSE.holdL.P);
+    // Liar's Dice: no cards to hold, so the left paw rests on the table like the right one
+    if(typeof S!=='undefined'&&S.mode==='dice'){_LT.copy(POSE.restL.T);_LT.y+=br;_LF.copy(POSE.restL.F);_LP.copy(POSE.restL.P);lg=0}
     // right paw: rest -> grab from the fan -> reach to the pile -> up with the revolver
     blendPose(POSE.restR,POSE.grabR,a.grab||0,_T,_F,_P);
     if(a.reach>0){_T.lerp(POSE.reachR.T,a.reach);_F.lerp(POSE.reachR.F,a.reach);_P.lerp(POSE.reachR.P,a.reach)}
