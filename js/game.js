@@ -54,7 +54,7 @@ function showPick(i){
   if(preview)scene.remove(preview.root);preview=buildChar(dressed(sp,myCos()));placeChar(preview,SEAT[0]);preview.a.talk=.7;
   $('pName').textContent=sp.name;$('pKind').textContent=sp.kind;$('pBlurb').textContent=sp.blurb;
   $('pTell').textContent=`Tell when bluffing: ${TELLS[sp.tell]}`;
-  $('pDots').innerHTML=ROSTER.map((_,k)=>`<i class="${k===pick?'on':''}"></i>`).join('');
+  portraitRow();$('wName').textContent=sp.name;$('wKind').textContent=`the ${sp.kind}`;if(!$('shop').hidden)renderShop();
   if(ac)speak(sp.id,'Ahoy, '+sp.name);
   if(NET.table)netSet({sp:sp.id});
 }
@@ -544,6 +544,7 @@ function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.25:.29),R=.105
   const v=new THREE.Vector3(p.x+Math.sin(th)*R,p.y+Math.cos(th)*R,p.z+k*.0015);v.rz=-th;v.th=th;return v}
 const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
+  if(mode==='select'&&WARD.on){wardrobeCamera(t);return}
   if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.42,SR-1.75);cam.lookAt(0,.92,SR);return}
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
@@ -603,7 +604,7 @@ function frame(now){
   for(let l=0;l<4;l++){const c=C[l];if(!c)continue;const f=S.focus;let tp;
     if(f==='pile'||f===l)tp=tv.set(0,TABLE_Y,.15);else if(typeof f==='number'&&C[f])tp=headPos(C[f],tv);else tp=tv.copy(cam.position);
     charUpdate(c,t,dt,tp)}
-  if(preview)charUpdate(preview,t,dt,cam.position);
+  if(preview){charUpdate(preview,t,dt,cam.position);wardrobeUpdate()}
   lifeUpdate(t,dt,S.focus!=null&&S.danger>.3?tv2.set(0,1.1,0):null);
   handUpdate(dt);diceUpdate(dt);
   grade.uniforms.time.value=t;grade.uniforms.danger.value+=((S.danger||0)-grade.uniforms.danger.value)*.1;grade.uniforms.flash.value*=.88;

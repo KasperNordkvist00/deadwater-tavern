@@ -81,8 +81,8 @@ function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.co
 /* ---------- shop ---------- */
 // The shop opens beside your character. Click an item to try it on; buy it to keep it.
 let shopTab='hat',trying=null;
-function openShop(){$('shop').hidden=false;$('select').classList.add('shopping');trying=null;renderShop()}
-function closeShop(){$('shop').hidden=true;$('select').classList.remove('shopping');trying=null;applyLooks()}
+function openShop(){$('shop').hidden=false;$('select').classList.add('shopping');trying=null;wardrobeOn(true);renderShop()}
+function closeShop(){$('shop').hidden=true;$('select').classList.remove('shopping');trying=null;wardrobeOn(false);applyLooks();portraitRow()}
 function previewArt(i){
   const c=document.createElement('canvas');c.width=c.height=112;const x=c.getContext('2d');
   x.fillStyle='#1b130e';x.fillRect(0,0,112,112);
@@ -119,14 +119,14 @@ function renderShop(){
   SHOP.filter(i=>i.kind===shopTab).forEach(i=>{
     const owned=WALLET.owned.includes(i.id),eq=WALLET.equip[i.kind]===i.id,tr=trying&&trying.id===i.id;
     const card=document.createElement('div');card.className='item'+(eq?' eq':'')+(tr?' try':'');card.tabIndex=0;
-    const img=document.createElement('img');img.alt='';img.src=previewArt(i);img.className='prev';
+    const th=itemThumb(i);const img=document.createElement('img');img.alt='';img.src=th||previewArt(i);img.className='prev'+(th?' real':'');
     const nm=document.createElement('b');nm.textContent=i.name;
     const btn=document.createElement('button');btn.className='btn '+(eq?'ghost2':'play')+' small';
     btn.textContent=eq?'Equipped':owned?'Equip':`Buy · ${i.price}`;btn.disabled=eq||!owned&&WALLET.coins<i.price;
     btn.onclick=e=>{e.stopPropagation();audio();if(!owned){WALLET.coins-=i.price;WALLET.owned.push(i.id);sSting()}else sCard();WALLET.equip[i.kind]=i.id;trying=null;saveWallet();applyLooks();renderShop()};
     card.onclick=()=>{audio();sBlip();trying=i;tryOn(i);renderShop()};
     card.append(img,nm,btn);grid.append(card)});
-  const sp=ROSTER[pick];$('shopNote').textContent=sp.model&&shopTab==='coat'?`${sp.name}’s outfit is part of the model, so coats don’t change it.`:sp.ownHat&&shopTab==='hat'?`${sp.name} never takes off that hat. Other sailors can wear these.`:trying?`Trying on: ${trying.name}`:'Click an item to try it on.';
+  const sp=ROSTER[pick];$('shopNote').textContent=sp.model&&shopTab==='coat'?`${sp.name}’s outfit is part of the model, so coats don’t change it.`:sp.ownHat&&shopTab==='hat'?`${sp.name} never takes off that hat. Other sailors can wear these.`:trying?`Trying on: ${trying.name}`:'Click anything to try it on. Drag your character to turn them around.';
 }
 function tryOn(i){
   const eq=Object.assign({},WALLET.equip,{[i.kind]:i.id});const cos=cosOf(eq);

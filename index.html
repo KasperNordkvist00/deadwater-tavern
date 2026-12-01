@@ -199,6 +199,21 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .item:hover{transform:translateY(-2px)}
 .item.try{border-color:#e8d8a8;box-shadow:0 0 0 2px #e8d8a855}
 .item .prev{width:84px;height:84px;border-radius:10px;display:block}
+.item .prev.real{width:104px;height:104px;background:radial-gradient(circle at 50% 45%,#3a2817,#130c08 70%)}
+/* the wardrobe: your character on the left, the racks on the right */
+.shopwrap{background:linear-gradient(90deg,transparent 35%,#000c 62%)}
+.shopwrap .box{max-width:520px;width:min(520px,100%);background:#1a120cf2;backdrop-filter:blur(6px)}
+.shopwrap .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.wchar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;text-align:center}
+.wchar .arrow{width:44px;height:44px}
+.wchar b{display:block;font:400 30px/1 'Pirata One',serif;color:var(--ink)}
+.wchar span{color:var(--dim);font-size:13px;font-weight:600}
+/* character portraits under the name */
+#pDots{gap:8px;flex-wrap:wrap;justify-content:center}
+.por{pointer-events:auto;width:58px;height:58px;padding:0;border-radius:50%;border:2px solid #4a3a28;background:radial-gradient(circle at 50% 40%,#3a2817,#120c08 72%);cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s}
+.por img{width:100%;height:100%;display:block;object-fit:cover}
+.por:hover{transform:translateY(-2px);border-color:#8a6a2a}
+.por.on{border-color:var(--brass);box-shadow:0 0 0 2px #d9a44155,0 0 16px #d9a44166}
 .chipbtn.mode{min-width:0;padding:0 12px;border-style:solid;border-color:#5a3d22;background:#2a1d13}
 .chipbtn.mode.on{background:var(--brass);color:#22160a}
 @media(max-width:700px){.shopwrap{background:#000a;align-items:flex-end;padding:8px}.shopwrap .box{max-width:none;max-height:62vh}}
@@ -220,7 +235,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
     <div class="stakeRow"><span class="lbl">Mode</span><div id="modes"></div></div>
     <div class="stakeRow"><span class="coinchip">Coins <b class="coins">0</b></span><span class="lbl">Stake</span><div id="stakes"></div></div>
     <div class="row"><button class="btn play" id="solo">Play solo</button><button class="btn friends" id="friends">Play with friends</button></div>
-    <div class="row"><button class="ghost" id="shopBtn">Shop</button><button class="ghost" id="boardBtn">Leaderboard</button><button class="ghost" id="profileBtn">Profile</button><button class="ghost fsBtn" id="fsBtn2">Fullscreen</button></div>
+    <div class="row"><button class="ghost" id="shopBtn">Wardrobe</button><button class="ghost" id="boardBtn">Leaderboard</button><button class="ghost" id="profileBtn">Profile</button><button class="ghost fsBtn" id="fsBtn2">Fullscreen</button></div>
   </div>
   <div class="pick" id="online" hidden>
     <h2>Play with friends</h2>
@@ -315,7 +330,9 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <button class="btn play" id="sndClose">Done</button>
 </div></div>
 <div class="shopwrap" id="shop" hidden><div class="box shopbox">
-  <h2>The shop</h2><p>Coins: <b class="coins gold">0</b>. Everyone at your table sees what you wear.</p>
+  <h2>The wardrobe</h2>
+  <div class="wchar"><button class="arrow" id="wPrev" aria-label="Previous character">‹</button><div><b id="wName"></b><span id="wKind"></span></div><button class="arrow" id="wNext" aria-label="Next character">›</button></div>
+  <p>Coins: <b class="coins gold">0</b>. Everyone at your table sees what you wear.</p>
   <div class="tabs" id="shopTabs"></div><p class="small muted" id="shopNote"></p><div class="grid" id="shopGrid"></div>
   <button class="btn play" id="shopClose">Done</button>
 </div></div>
@@ -364,6 +381,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 <script src="js/tavern.js?v=261201.1936"></script>
 <script src="js/game.js?v=261201.1936"></script>
 <script src="js/dice.js?v=261201.1936"></script>
+<script src="js/wardrobe.js?v=261201.1936"></script>
 
 </body>
 </html>
