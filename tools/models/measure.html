@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>measure</title>
+<style>body{margin:0;background:#1d1d22}canvas{position:absolute;left:0;top:0}</style>
+<canvas id="c"></canvas><canvas id="o"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+// measure.html?f=model.glb[&y0=-.5&y1=.5]: the model normalised the way rigged.js does it (1 unit tall, feet at y=-0.5,
+// centred on x and z), drawn front (x,y) and side (z,y; front of the model to the right) with a labelled 0.05 grid,
+// so joint positions can be read straight off the picture.
+const q=new URLSearchParams(location.search),W=innerWidth,H=innerHeight;
+const R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.outputEncoding=THREE.sRGBEncoding;R.setScissorTest(true);
+const S=new THREE.Scene();S.background=new THREE.Color(0x2a2a30);S.add(new THREE.HemisphereLight(0xffffff,0x555566,1.2));
+const y0=+(q.get('y0')||-.52),y1=+(q.get('y1')||.52),x0=+(q.get('x0')||-.52),x1=+(q.get('x1')||.52);
+new THREE.GLTFLoader().load(q.get('f'),g=>{
+  const root=g.scene;root.updateMatrixWorld(true);let src=null;root.traverse(o=>{if(o.isMesh&&!src)src=o});
+  const geo=src.geometry.clone();geo.applyMatrix4(src.matrixWorld);geo.computeBoundingBox();const b=geo.boundingBox,s=1/(b.max.y-b.min.y);
+  geo.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);geo.scale(s,s,s);geo.translate(0,-.5,0);geo.computeBoundingBox();
+  const mat=src.material.clone();mat.skinning=false;const m=new THREE.Mesh(geo,mat);S.add(m);
+  const half=W/2,o=document.getElementById('o');o.width=W;o.height=H;const x=o.getContext('2d');x.font='11px monospace';
+  const views=[[new THREE.Vector3(0,0,5),0],[new THREE.Vector3(5,0,0),half]];
+  views.forEach(([p,vx])=>{const cam=new THREE.OrthographicCamera(x0,x1,y1,y0,.1,20);cam.position.copy(p);cam.lookAt(0,0,0);
+    // side view: look from +x so the model's front (+z) is to the LEFT; flip to put it on the right
+    // &from=right looks from +x instead: then the front of the model is to the LEFT and z grows to the left
+    if(vx){if(q.get('from')==='right'){cam.position.set(5,0,0);cam.lookAt(0,0,0);cam.left=-x1;cam.right=-x0;cam.updateProjectionMatrix()}else{cam.position.set(-5,0,0);cam.lookAt(0,0,0)}}
+    R.setViewport(vx,0,half,H);R.setScissor(vx,0,half,H);R.render(S,cam);
+    const px=v=>vx+(v-x0)/(x1-x0)*half,py=v=>H-(v-y0)/(y1-y0)*H;
+    for(let v=Math.ceil(x0*20)/20;v<=x1+1e-6;v+=.05){const k=Math.round(v*20);x.strokeStyle=k%2?'rgba(255,255,255,.12)':'rgba(255,255,120,.35)';x.beginPath();x.moveTo(px(v),0);x.lineTo(px(v),H);x.stroke();
+      if(k%2===0){x.fillStyle='#ff8';x.fillText(v.toFixed(1),px(v)+2,H-4)}}
+    for(let v=Math.ceil(y0*20)/20;v<=y1+1e-6;v+=.05){const k=Math.round(v*20);x.strokeStyle=k%2?'rgba(255,255,255,.12)':'rgba(255,255,120,.35)';x.beginPath();x.moveTo(vx,py(v));x.lineTo(vx+half,py(v));x.stroke();
+      x.fillStyle='#ff8';x.fillText(v.toFixed(2),vx+3,py(v)-2)}
+    x.fillStyle='#fff';x.fillText(vx?'SIDE: z (front of model is to the RIGHT)':'FRONT: x (model’s left hand, +x, is on the RIGHT)',vx+60,14)});
+  x.fillStyle='#fff';x.fillRect(half-1,0,2,H);
+  const bb=geo.boundingBox;window.INFO=`normalised box x ${bb.min.x.toFixed(3)}..${bb.max.x.toFixed(3)} z ${bb.min.z.toFixed(3)}..${bb.max.z.toFixed(3)}  verts ${geo.attributes.position.count}`;
+  window.READY=true},undefined,e=>{window.INFO='load error '+e;window.READY=true});
+</script>

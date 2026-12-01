@@ -130,7 +130,8 @@ const sDoom=()=>{if(!ac)return;const t=T();[50,49,46].forEach((m,k)=>ping(t+k*.2
 
 /* ---------- voices: species gibberish ---------- */
 const VOICE={crow:{f:330,type:'square',rasp:.35,vib:0,rate:.07},toad:{f:150,type:'sawtooth',rasp:.08,vib:22,rate:.09},walrus:{f:82,type:'sawtooth',rasp:.15,vib:0,rate:.12},
-  raccoon:{f:215,type:'sawtooth',rasp:.05,vib:0,rate:.065},otter:{f:360,type:'triangle',rasp:0,vib:6,rate:.06},goat:{f:250,type:'sawtooth',rasp:.05,vib:11,rate:.11},cat:{f:330,type:'triangle',rasp:0,vib:5,rate:.075},bunny:{f:290,type:'triangle',rasp:0,vib:4,rate:.08}};
+  raccoon:{f:215,type:'sawtooth',rasp:.05,vib:0,rate:.065},otter:{f:360,type:'triangle',rasp:0,vib:6,rate:.06},goat:{f:250,type:'sawtooth',rasp:.05,vib:11,rate:.11},cat:{f:330,type:'triangle',rasp:0,vib:5,rate:.075},bunny:{f:290,type:'triangle',rasp:0,vib:4,rate:.08},
+  witch:{f:270,type:'triangle',rasp:.02,vib:7,rate:.085},chick:{f:430,type:'square',rasp:.25,vib:14,rate:.055},robot:{f:120,type:'square',rasp:0,vib:0,rate:.07}};
 const VOWELS=[[800,1200],[400,2000],[300,2300],[500,900],[350,700],[650,1700]];
 function speak(id,text){
   return; // characters speak in their speech bubbles only

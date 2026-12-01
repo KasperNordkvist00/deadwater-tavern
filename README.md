@@ -4,7 +4,12 @@ A first-person 3D bluffing card game in a harbour tavern at night. Pick an anima
 
 - `public/index.html`: the page, HUD and menus
 - `public/js/scene.js`: renderer, lighting, the tavern, cards and revolvers (Three.js)
-- `public/js/characters.js`: the six animal characters, faces, moods and idle animations
+- `public/js/characters.js`: the sculpted cast, faces, moods and idle animations, and where hats sit on each head (`HAT_FIT`)
+- `public/js/rigged.js`: characters made from model files (bunny, witch, chicken, robot); builds a skeleton for each from measured joints, and places hats on them
+- `public/js/models.js`: the hats and revolvers made from model files, fitted into the same frame as the sculpted ones
+- `CREDITS.md`: who made each model file, and its license
+
+Adding a model: slim it with `node tools/models/prep.mjs` (run `npm install` in `tools/models` first), read joint positions off `tools/models/measure.html`, and check every character in every hat with `tools/models/lineup.html` (`node tools/models/shot.mjs` takes screenshots of these pages).
 - `public/js/audio.js`: music, ambience, sound effects and voices, all synthesized in the browser
 - `public/js/engine.js`: the rules and bots; runs on the host's page
 - `public/js/net.js`: online tables and per-player hand encryption (ECDH + AES-GCM)

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>model view</title>
+<style>body{margin:0;background:#222;color:#eee;font:12px monospace}canvas{display:block}#l{position:fixed;left:6px;top:4px;white-space:pre;pointer-events:none}</style>
+<canvas id="c"></canvas><div id="l"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+// view.html?f=/dl/x.glb[&hide=regex][&only=regex]: four views (front +z, right +x, top, 3/4) with a 10-step grid over the model's height
+const q=new URLSearchParams(location.search),W=innerWidth,H=innerHeight;
+const R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.outputEncoding=THREE.sRGBEncoding;R.setScissorTest(true);
+const S=new THREE.Scene();S.background=new THREE.Color(0x333338);S.add(new THREE.HemisphereLight(0xffffff,0x444455,1.1));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(2,3,4);S.add(dl);
+new THREE.GLTFLoader().load(q.get('f'),g=>{
+  const root=g.scene;S.add(root);root.updateMatrixWorld(true);
+  const hide=q.get('hide')&&new RegExp(q.get('hide'),'i'),only=q.get('only')&&new RegExp(q.get('only'),'i');
+  const lines=[];root.traverse(o=>{if(!o.isMesh)return;const n=o.name+' '+(o.parent&&o.parent.name);if(hide&&hide.test(n)||only&&!only.test(n)){o.visible=false;return}
+    const b=new THREE.Box3().setFromObject(o);lines.push(`${o.name.slice(0,40).padEnd(40)} ${['x','y','z'].map(k=>b.min[k].toFixed(2)+'..'+b.max[k].toFixed(2)).join(' ')}${o.isSkinnedMesh?' SKIN':''}`)});
+  const box=new THREE.Box3();root.traverse(o=>{if(o.isMesh&&o.visible)box.expandByObject(o)});
+  const c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3()),r=Math.max(sz.x,sz.y,sz.z)*.62;
+  // horizontal lines every tenth of the height, numbered 0..10 from the bottom
+  for(let k=0;k<=10;k++){const y=box.min.y+sz.y*k/10;const m=new THREE.LineBasicMaterial({color:k%5?0x5a5a66:0xc0c040});
+    for(const[a,b]of[[[box.min.x-r*.1,y,c.z],[box.max.x+r*.1,y,c.z]],[[c.x,y,box.min.z-r*.1],[c.x,y,box.max.z+r*.1]]])S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]),m))}
+  S.add(new THREE.AxesHelper(r*.5).translateX(box.min.x).translateY(box.min.y).translateZ(box.min.z));
+  const views=[[0,0,1,'front (+z)'],[1,0,0,'right (+x)'],[0,1,.0001,'top (+y)'],[1,.6,1,'3/4']];
+  views.forEach(([x,y,z,n],i)=>{const cam=new THREE.OrthographicCamera(-r*W/H,r*W/H,r,-r,-r*20,r*20);const d=new THREE.Vector3(x,y,z).normalize();cam.position.copy(c).addScaledVector(d,r*5);cam.lookAt(c);
+    const vx=(i%2)*W/2,vy=(i<2?H/2:0);R.setViewport(vx,vy,W/2,H/2);R.setScissor(vx,vy,W/2,H/2);cam.left=-r*(W/H);cam.right=r*(W/H);cam.updateProjectionMatrix();R.render(S,cam)});
+  window.INFO=`size ${sz.x.toFixed(3)} x ${sz.y.toFixed(3)} x ${sz.z.toFixed(3)}  min ${box.min.toArray().map(v=>v.toFixed(3))}  anims ${g.animations.map(a=>a.name+':'+a.duration.toFixed(1)).join(',')}\n`+lines.slice(0,60).join('\n');
+  document.getElementById('l').textContent=views.map((v,i)=>'').join('')+'front (+z) | right (+x)\ntop | 3/4';window.READY=true},undefined,e=>{window.INFO='load error '+e;window.READY=true});
+</script>

@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8"><title>lineup</title>
+<style>body{margin:0;background:#111}#c{position:absolute;left:-9999px}#out{display:block}</style>
+<canvas id="c"></canvas><canvas id="out"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="../../public/js/scene.js"></script>
+<script src="../../public/js/sculpt.js"></script>
+<script src="../../public/js/characters.js"></script>
+<script src="../../public/js/rigged.js"></script>
+<script src="../../public/js/models.js"></script>
+<script>
+// lineup.html?mode=hats[&chars=a,b][&hats=x,y][&tile=180][&yaw=.5]  every character in every hat, head close-ups
+// lineup.html?mode=poses[&chars=...]                                 each character seated: cards, reaching, revolver up
+// lineup.html?mode=guns                                              the revolvers in a seated character's paw
+const q=new URLSearchParams(location.search),mode=q.get('mode')||'hats',tile=+(q.get('tile')||180),yawV=+(q.get('yaw')||.55);
+const MODEL_BASE='../../public/';
+for(const k in RIG_SPECS)RIG_SPECS[k].url=MODEL_BASE+RIG_SPECS[k].url;for(const k in HAT_MODELS)HAT_MODELS[k].url=MODEL_BASE+HAT_MODELS[k].url;for(const k in GUN_MODELS)GUN_MODELS[k].url=MODEL_BASE+GUN_MODELS[k].url;
+const TS=new THREE.Scene();TS.background=new THREE.Color(0x2b2420);TS.environment=scene.environment;
+TS.add(new THREE.HemisphereLight(0xfff0dd,0x302018,.9));const key=new THREE.DirectionalLight(0xffe2c0,1.6);key.position.set(1.5,3,2.5);TS.add(key);
+const cam2=new THREE.PerspectiveCamera(30,1,.02,20);
+const out=document.getElementById('out'),ox=out.getContext('2d');
+function settle(c,target,frames){for(let k=0;k<(frames||40);k++)charUpdate(c,k*.05,.05,target)}
+function shot(c,dx,dy,tx,ty,look,dist,yaw,fov){
+  TS.add(c.root);c.root.updateMatrixWorld(true);cam2.fov=fov||30;cam2.aspect=1;cam2.updateProjectionMatrix();
+  cam2.position.set(look.x+Math.sin(yaw)*dist,look.y+dist*.12,look.z+Math.cos(yaw)*dist);cam2.lookAt(look);
+  R.setSize(tile,tile,false);R.setPixelRatio(1);R.render(TS,cam2);ox.drawImage(R.domElement,dx,dy,tile,tile);TS.remove(c.root);
+  ox.fillStyle='#fff';ox.font='12px monospace';ox.fillText(tx,dx+4,dy+14);if(ty)ox.fillText(ty,dx+4,dy+28);
+}
+const tick=()=>new Promise(r=>setTimeout(r,30));
+(async()=>{
+  await Promise.all(Object.keys(RIG_SPECS).map(id=>rigLoad(id).catch(e=>console.error('rig',id,e))));
+  await Promise.all(Object.keys(HAT_MODELS).map(id=>hatTemplate(id).catch(e=>console.error('hat',id,e))));
+  await Promise.all(Object.keys(GUN_MODELS).map(id=>gunTemplate(id).catch(e=>console.error('gun',id,e))));
+  const chars=(q.get('chars')?q.get('chars').split(','):ROSTER.map(r=>r.id)).map(id=>ROSTER.find(r=>r.id===id)).filter(Boolean);
+  const hp=new THREE.Vector3();
+  if(mode==='hats'){
+    const hats=q.get('hats')?q.get('hats').split(','):['none','beanie','flatcap','bowler','souwester','captain','tricorn','tophat',...Object.keys(HAT_MODELS)];
+    out.width=tile*hats.length;out.height=tile*chars.length;
+    for(let i=0;i<chars.length;i++)for(let j=0;j<hats.length;j++){
+      const sp=Object.assign({},chars[i],{hat:hats[j]});const c=buildChar(sp);await tick();settle(c,new THREE.Vector3(0,1.3,3));
+      c.root.updateMatrixWorld(true);headPos(c,hp);hp.y+=+(q.get('dy')||.0);shot(c,j*tile,i*tile,i?'':hats[j],j?'':sp.id,hp,+(q.get('dist')||1.6),yawV,32)}
+  }else if(mode==='poses'){
+    const poses=[['cards',{}],['reach',{reach:1}],['grab',{grab:1}],['gun',{raise:1}],['front',{}],['side',{}]];
+    out.width=tile*poses.length;out.height=tile*chars.length;const gun=makeGun();scene.remove(gun);
+    for(let i=0;i<chars.length;i++)for(let j=0;j<poses.length;j++){
+      const c=buildChar(chars[i]);Object.assign(c.a,poses[j][1]);
+      if(q.get('wc')&&c.mesh){const g=c.mesh.geometry,n=g.attributes.position.count,col=new Float32Array(n*3),cc=new THREE.Color(),PAL=[0x888888,0xaaaaaa,0xdddddd,0xffff66,0xffffff,0xff3030,0xff9a30,0xffe030,0x3070ff,0x30d0ff,0x30ffd0,0xb040ff,0xff40d0,0xff80ff,0x40ff40,0x90ff60,0x208020];
+        for(let v=0;v<n;v++){cc.setRGB(0,0,0);for(let k=0;k<4;k++){const w=g.attributes.skinWeight.array[v*4+k];if(w>0)cc.add(new THREE.Color(PAL[g.attributes.skinIndex.array[v*4+k]]).multiplyScalar(w))}col[v*3]=cc.r;col[v*3+1]=cc.g;col[v*3+2]=cc.b}
+        const g2=g.clone();g2.setAttribute('color',new THREE.BufferAttribute(col,3));c.mesh.geometry=g2;c.mesh.material=new THREE.MeshBasicMaterial({vertexColors:true,skinning:true})}if(poses[j][0]==='gun'){c.gun=gun;c.holdGun=true;TS.add(gun)}
+      const f=c.fan;for(let k=0;k<5;k++){const m=new THREE.Mesh(new THREE.PlaneGeometry(.063,.088),new THREE.MeshStandardMaterial({color:0xe8dcc0,side:THREE.DoubleSide}));const th=(k-2)*.2;m.position.set(Math.sin(th)*.05,Math.cos(th)*.05-.025,k*.002);m.rotation.z=-th;f.add(m)}
+      settle(c,new THREE.Vector3(0,1.3,3),60);c.root.updateMatrixWorld(true);
+      const yaw=poses[j][0]==='front'?0:poses[j][0]==='side'?Math.PI/2:.6;shot(c,j*tile,i*tile,i?'':poses[j][0],j?'':chars[i].id,new THREE.Vector3(0,.95,.05),3.1,yaw,30);
+      if(poses[j][0]==='gun')TS.remove(gun)}
+  }else if(mode==='weights'){
+    // the rest pose coloured by the bone each vertex follows most, joints as white dots: front, side, back
+    const pal=[0x888888,0xaaaaaa,0xdddddd,0xffff66,0xffffff,0xff3030,0xff9a30,0xffe030,0x3070ff,0x30d0ff,0x30ffd0,0xb040ff,0xff40d0,0xff80ff,0x40ff40,0x90ff60,0x208020];
+    const ids=chars.filter(sp=>RIG.protos[sp.id]&&RIG.protos[sp.id].v2);out.width=tile*3;out.height=tile*ids.length;
+    ids.forEach((sp,i)=>{const P=RIG.protos[sp.id],g=P.geo.clone(),n=g.attributes.position.count,col=new Float32Array(n*3),si=g.attributes.skinIndex,sw=g.attributes.skinWeight,cc=new THREE.Color();
+      for(let v=0;v<n;v++){cc.setRGB(0,0,0);for(let k=0;k<4;k++){const w=sw.array[v*4+k];if(w>0)cc.add(new THREE.Color(pal[si.array[v*4+k]]).multiplyScalar(w))}col[v*3]=cc.r;col[v*3+1]=cc.g;col[v*3+2]=cc.b}
+      g.setAttribute('color',new THREE.BufferAttribute(col,3));const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true}));const grp=new THREE.Group();grp.add(m);
+      for(const k in P.P){const d=new THREE.Mesh(new THREE.SphereGeometry(.008,8,6),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));d.renderOrder=9;d.position.copy(P.P[k]);grp.add(d)}
+      [[0,'front'],[Math.PI/2,'side (front right)'],[Math.PI,'back']].forEach(([yaw,t],j)=>shot({root:grp},j*tile,i*tile,t,j?'':sp.id,new THREE.Vector3(0,0,0),3.6,yaw,18))});
+  }else if(mode==='guns'){
+    const ids=['',...Object.keys(GUN_MODELS).map(k=>'m:'+k)];out.width=tile*ids.length;out.height=tile*2;
+    for(let j=0;j<ids.length;j++){const gun=makeGun();scene.remove(gun);gunLook(gun,ids[j]);await tick();
+      const g2=new THREE.Group();g2.add(gun);const c={root:g2};shot(c,j*tile,0,ids[j]||'sculpted','',new THREE.Vector3(0,0,.04),.75,Math.PI/2,30);
+      const ch=buildChar(chars[0]);ch.gun=gun;ch.holdGun=true;ch.a.raise=1;ch.root.add(gun);settle(ch,new THREE.Vector3(0,1.3,3),60);ch.root.updateMatrixWorld(true);
+      shot(ch,j*tile,tile,'','',new THREE.Vector3(.1,1.25,.15),1.3,.9,30)}
+  }
+  window.READY=true;
+})().catch(e=>{console.error(e);window.READY=true});
+</script>
