@@ -147,14 +147,21 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .pfstats b{font-size:20px;color:var(--brass)}.pfstats span{font-size:11px;opacity:.75}
 @media(max-width:480px){.pfstats{grid-template-columns:repeat(3,1fr)}}
 .homefab{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));z-index:30;pointer-events:auto}
-.bidbox{pointer-events:auto;display:grid;gap:6px;justify-items:center;background:#120c08cc;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.bidbox{pointer-events:auto;display:grid;justify-items:center;background:#120c0899;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin-bottom:6px}
 .bidbox[hidden],.keys[hidden]{display:none}
 .bidbox .mydice{display:flex;align-items:center;gap:6px}.bidbox .lbl{font-size:12px;opacity:.75;margin-right:4px}
 .bidbox .bidrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
-.bidbox:not(.mine) .bidrow{opacity:.45}
 .bidbox #bq{min-width:28px;text-align:center;font-size:20px;color:var(--brass)}.bidbox .x{opacity:.7}
 #bfaces{display:flex;gap:4px}#bfaces .chipbtn{min-width:40px;padding:4px;display:grid;place-items:center}
 .die{display:inline-block;vertical-align:middle}
+.tally{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:grid;justify-items:center;pointer-events:none;text-shadow:0 3px 12px #000}
+.tally[hidden]{display:none}
+.tally b{font:400 84px 'Pirata One',serif;color:var(--brass);line-height:1}
+.tally b.pop{animation:tpop .28s ease-out}
+.tally span{font-weight:800;font-size:16px;opacity:.9}
+.tally em{font:400 40px 'Pirata One',serif;font-style:normal;margin-top:4px}
+.tally em.red{color:#ff5a46}.tally em.ok{color:#8fe07a}
+@keyframes tpop{0%{transform:scale(1.6)}100%{transform:scale(1)}}
 .cwhat .die{margin:0 2px}
 .blist li b{color:var(--brass);font-weight:600;white-space:nowrap}
 .muted{color:var(--dim)}
@@ -229,12 +236,12 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <div class="claim" id="claim" hidden><div class="ctable" id="ctable"></div><div class="cwho" id="cwho"></div><div class="cwhat" id="cwhat"></div></div>
   <div class="ctrls" id="ctrls" hidden><b>Your turn</b><span>Pick cards <kbd>click</kbd></span><span>Throw <kbd>Space</kbd></span><span>Call Liar <kbd>L</kbd></span></div>
   <div class="netbar" id="net" hidden></div>
+  <div class="tally" id="tally" hidden><b id="tallyN">0</b><span id="tallyOf"></span><em id="tallyV"></em></div>
   <div class="timer" id="timer" hidden></div>
   <div class="bottom">
     <div id="emotes"></div>
     <button class="trigger" id="trigger" hidden><span class="tfill" id="trigFill"></span><b>Hold to pull the trigger</b><small id="trigT"></small></button>
     <div class="bidbox" id="bidbox" hidden>
-      <div class="mydice"><span class="lbl">Your dice</span><span id="myDice"></span></div>
       <div class="bidrow"><button class="chipbtn" id="bqm" aria-label="Fewer">&minus;</button><b id="bq">1</b><button class="chipbtn" id="bqp" aria-label="More">+</button><span class="x">&times;</span><div id="bfaces"></div></div>
     </div>
     <div class="actions">

@@ -488,7 +488,8 @@ function tagsUpdate(now){
 
 /* ---------- camera and hand ---------- */
 const tmpO=new THREE.Object3D(),tv=new THREE.Vector3(),tv2=new THREE.Vector3();
-function seatBase(){return cam.aspect<1?new THREE.Vector3(0,1.4,1.88):new THREE.Vector3(0,1.3,1.74)}
+// in Liar's Dice you lean in over the table, so the dice in front of you are easy to see
+function seatBase(){const a=cam.aspect<1?new THREE.Vector3(0,1.4,1.88):new THREE.Vector3(0,1.3,1.74),b=cam.aspect<1?new THREE.Vector3(0,1.5,1.5):new THREE.Vector3(0,1.42,1.42);return a.lerp(b,CAM.lean||0)}
 function handGeom(){const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect;return{d,vh,vw}}
 // your cards fan out from a pivot in your left paw, like a real one-handed fan
 // the fan rests low at the bottom edge so the table stays visible, and comes up on your turn,
@@ -503,6 +504,7 @@ function cameraUpdate(t,dt,now){
   if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.18,.28);cam.lookAt(0,1.0,1.55);return}
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
+  CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));
   const base=seatBase();
   if(FINE){
     // look where the mouse points; hold still while picking cards

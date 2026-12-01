@@ -204,7 +204,7 @@ async function diceRound(starter,run){
     if(!ENG.bid){i=nextOf(i);continue}
     const b=ENG.bid,all=ENG.seats.map(q=>q.alive?q.hand.join(''):''),n=all.reduce((a,d)=>a+countFace([...d],b.f),0),lie=n<b.q,loser=lie?b.by:i;
     engEmit({t:'call',s:i,tg:b.by,x:s.kind==='ai'?pickLine(LINES.call):'Liar!'});await sleep(1100);if(!live())return null;
-    engEmit({t:'drev',s:b.by,q:b.q,f:b.f,n,d:all,l:lie?1:0});await sleep(4600);if(!live())return null;
+    engEmit({t:'drev',s:b.by,q:b.q,f:b.f,n,d:all,l:lie?1:0});await sleep(4400+Math.min(n,24)*300+2600);// time for the dice to be counted outif(!live())return null;
     const L=ENG.seats[loser];L.pulls++;const dead=L.pulls===L.bullet;
     engEmit({t:'lift',s:loser,u:L.pulls,dl:L.kind==='ai'?0:Math.round(TRIGGER_MS/1000)});
     await sleep(1000);if(!live())return null;await waitTrigger(loser);if(!live())return null;

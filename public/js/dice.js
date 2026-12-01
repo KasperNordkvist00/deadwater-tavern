@@ -23,9 +23,10 @@ function makeCup(){const g=new THREE.Group();
 const DICE={cups:[null,null,null,null],dice:[[],[],[],[]],busy:false};
 const BID={q:1,f:2};
 // where each seat's cup stands: a little in from the table edge, toward the middle
-function cupHome(l){const s=SEAT[l],d=new THREE.Vector3(s[0],0,s[1]).normalize();return d.multiplyScalar(l===0?.74:.66).setY(TABLE_Y)}
+const MY_S=1.6;// your own dice are drawn bigger so you can read them at a glance
+function cupHome(l){const s=SEAT[l],d=new THREE.Vector3(s[0],0,s[1]).normalize();return d.multiplyScalar(l===0?.47:.66).setY(TABLE_Y)}
 function sideOf(l){const s=SEAT[l];return new THREE.Vector3(s[1],0,-s[0]).normalize()}
-function diceClear(){for(let l=0;l<4;l++){if(DICE.cups[l]){scene.remove(DICE.cups[l]);DICE.cups[l]=null}DICE.dice[l].forEach(m=>scene.remove(m));DICE.dice[l]=[]}
+function diceClear(){$('tally').hidden=true;for(let l=0;l<4;l++){if(DICE.cups[l]){scene.remove(DICE.cups[l]);DICE.cups[l]=null}DICE.dice[l].forEach(m=>scene.remove(m));DICE.dice[l]=[]}
   S.bid=null;$('bidbox').hidden=true}
 function clusterAt(c,k){const a=k/5*Math.PI*2+.4;return new THREE.Vector3(c.x+Math.cos(a)*.036,TABLE_Y+DIE/2,c.z+Math.sin(a)*.036)}
 function rowAt(l,k,n,gap){const h=cupHome(l),sd=sideOf(l),o=(k-(n-1)/2)*(gap||DIE*1.35);return new THREE.Vector3(h.x+sd.x*o,TABLE_Y+DIE/2,h.z+sd.z*o)}
@@ -39,7 +40,7 @@ function bidValid(q,f){if(f<2||f>6||q<1||q>diceCount())return false;const b=S.bi
 
 /* ---------- events ---------- */
 async function diceDeal(ev){
-  S.round=ev.r|0;S.mode='dice';S.reveal=null;S.table=null;S.last=null;S.bid=null;S.turn=null;S.phase='';clearPile();tableCard.visible=false;deck.visible=false;
+  S.round=ev.r|0;S.mode='dice';S.reveal=null;S.counting=false;S.table=null;S.last=null;S.bid=null;S.turn=null;S.phase='';clearPile();tableCard.visible=false;deck.visible=false;
   hand.forEach(m=>handG.remove(m));hand=[];
   live().forEach(l=>{P[l].count=P[l].alive?5:0;P[l].bubble='';updFan(l)});
   for(let l=0;l<4;l++){DICE.dice[l].forEach(m=>scene.remove(m));DICE.dice[l]=[];
@@ -49,16 +50,16 @@ async function diceDeal(ev){
   say(`Round ${S.round}. Everyone shakes their cup…`);refresh();
   P[0].hand=seated&&P[0].alive?await myHand(ev.hv):[];
   const mine=P[0].hand.map(Number).filter(f=>f>=1&&f<=6);
-  if(seated&&P[0].alive)putDice(0,mine);
+  if(seated&&P[0].alive){putDice(0,mine);DICE.dice[0].forEach(m=>{m.scale.setScalar(MY_S);m.position.y=TABLE_Y+DIE*MY_S/2})}
   // all cups rise, rattle and slam down together
   const fast=Q.length>0,cups=DICE.cups.filter(Boolean),base=cups.map(c=>c.position.clone());
   if(!fast){sDice(900);await tween(900,k=>cups.forEach((c,i)=>{const b=base[i],up=Math.sin(Math.min(1,k*1.4)*Math.PI/2)*(1-Math.max(0,k-.8)*5)*.12;
     c.position.set(b.x+Math.sin(k*40+i)*.012*(1-k),b.y+Math.max(0,up),b.z+Math.cos(k*37+i*2)*.012*(1-k));c.rotation.z=Math.sin(k*45+i)*.18*(1-k)}),k=>k);
     cups.forEach((c,i)=>{c.position.copy(base[i]);c.rotation.z=0});shake=.006}
   // peek under your own cup: it tips back and the dice line up for you to read
-  if(seated&&P[0].alive&&DICE.cups[0]){const c=DICE.cups[0],to=cupHome(0).add(new THREE.Vector3(-.27,0,.02));
+  if(seated&&P[0].alive&&DICE.cups[0]){const c=DICE.cups[0],to=cupHome(0).add(new THREE.Vector3(-.36,0,.06));
     await tween(fast?60:520,k=>{c.position.lerpVectors(cupHome(0),to,k);c.position.y=TABLE_Y+Math.sin(k*Math.PI)*.1},easeOut);
-    await Promise.all(DICE.dice[0].map((m,k)=>sleep(fast?0:k*70).then(()=>{sDie();return moveTo(m,rowAt(0,k,5,DIE*1.4),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,(Math.random()-.5)*.25,0)),fast?50:300)})))}
+    await Promise.all(DICE.dice[0].map((m,k)=>sleep(fast?0:k*70).then(()=>{sDie();const to=rowAt(0,k,5,DIE*MY_S*1.3);to.y=TABLE_Y+DIE*MY_S/2;return moveTo(m,to,new THREE.Quaternion().setFromEuler(new THREE.Euler(0,(Math.random()-.5)*.2,0)),fast?50:300)})))}
   say(`Round ${S.round}. Ones are wild. Bid on how many of a face are on the whole table.`);refresh();
 }
 function diceTurn(ev){
@@ -84,22 +85,42 @@ HANDLERS.bid=async ev=>{
 };
 HANDLERS.drev=async ev=>{
   const t=li(ev.s),f=clamp(ev.f|0,2,6),q=ev.q|0,lie=!!ev.l,d=Array.isArray(ev.d)?ev.d:[],caller=S.turn,hot=x=>x===f||x===1;
-  S.focus='pile';S.reveal={n:ev.n|0,q,f};refresh();
+  S.focus='pile';S.reveal=null;S.counting=true;refresh();
   // every cup comes up; dice that count toward the bid glow
   const lifts=[];
   for(let g=0;g<N;g++){const l=li(g);if(!P[l]||!P[l].alive)continue;
     const faces=[...String(d[g]||'')].map(Number).filter(x=>x>=1&&x<=6);if(!faces.length)continue;
-    if(me0(l)){DICE.dice[0].forEach((m,k)=>{const nm=makeDie(m.userData.face,hot(m.userData.face));nm.position.copy(m.position);nm.quaternion.copy(m.quaternion);scene.remove(m);scene.add(nm);DICE.dice[0][k]=nm});continue}
+    if(me0(l)){DICE.dice[0].forEach((m,k)=>{const nm=makeDie(m.userData.face,hot(m.userData.face));nm.position.copy(m.position);nm.quaternion.copy(m.quaternion);nm.scale.copy(m.scale);scene.remove(m);scene.add(nm);DICE.dice[0][k]=nm});continue}
     putDice(l,faces,hot);const cup=DICE.cups[l];if(!cup)continue;const b=cup.position.clone(),to=b.clone().addScaledVector(sideOf(l),-.2);
     lifts.push(sleep(lifts.length*160).then(()=>{sDie();return tween(560,k=>{cup.position.lerpVectors(b,to,k);cup.position.y=TABLE_Y+Math.sin(k*Math.PI)*.16;cup.rotation.x=Math.sin(k*Math.PI)*.4},easeOut)})
       .then(()=>Promise.all(DICE.dice[l].map((m,k)=>moveTo(m,rowAt(l,k,faces.length),m.quaternion,300))))) }
-  await Promise.all(lifts);await qs(500);
-  say(`Counting ${faceOf(f)} (ones are wild): <em>${ev.n|0}</em> on the table. The bid was ${q}.`);refresh();await qs(1500);
+  await Promise.all(lifts);await qs(400);
+  say(`Counting ${faceOf(f)} (ones are wild). The bid was ${q}.`);refresh();
+  await tallyDice(f,q,ev.n|0,lie);S.reveal={n:ev.n|0,q,f};refresh();
   say(lie?`Not enough. ${esc(who(t))} ${vb(t,'was','were')} <em>lying</em>.`:`The bid holds. ${caller!=null?esc(who(caller))+' '+vb(caller,'was','were'):'The caller was'} <em>wrong</em>.`);
   if(C[t]){if(lie)setMood(C[t],'sad',3);else{C[t].a.laugh=.9;setMood(C[t],'smug',3)}}
   if(caller!=null&&C[caller])setMood(C[caller],lie?'smug':'sad',3);
-  await qs(1600);
+  await qs(1600);$('tally').hidden=true;S.counting=false;refresh();
 };
+
+// the counting: each die that counts jumps out of its seat and lands in a line in the middle of the
+// table, the big number ticks up with it, then the verdict. Ones (wild) count too.
+async function tallyDice(f,q,n,lie){
+  const T=$('tally'),N=$('tallyN');T.hidden=false;N.textContent='0';$('tallyOf').innerHTML=`${faceOf(f)} needed: ${q}`;$('tallyV').textContent='';$('tallyV').className='';
+  const hot=[];for(let l=0;l<4;l++)DICE.dice[l].forEach(m=>{if(m.userData.face===f||m.userData.face===1)hot.push(m)});
+  hot.sort((a,b)=>(a.userData.face===1)-(b.userData.face===1));
+  const fast=Q.length>0,per=Math.min(8,Math.max(1,hot.length)),rows=Math.ceil(hot.length/per),S2=1.7,gap=DIE*S2*1.25;
+  // lie the counted face up, turned a little toward you
+  const qUp=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.atan2(cam.position.x,cam.position.z),0));
+  for(let k=0;k<hot.length;k++){const m=hot[k],r=Math.floor(k/per),c=k%per,inRow=Math.min(per,hot.length-r*per);
+    const to=new THREE.Vector3((c-(inRow-1)/2)*gap,TABLE_Y+DIE*S2/2,.05+(r-(rows-1)/2)*gap*1.15),p0=m.position.clone(),q0=m.quaternion.clone(),s0=m.scale.x;
+    const go=tween(fast?60:520,t=>{m.position.lerpVectors(p0,to,t);m.position.y+=Math.sin(t*Math.PI)*.32;m.quaternion.copy(q0).slerp(qUp,t);m.scale.setScalar(s0+(S2-s0)*t);},easeOut).then(()=>{sDie();N.textContent=String(k+1);N.classList.remove('pop');void N.offsetWidth;N.classList.add('pop');shake=Math.max(shake,.003)});
+    if(fast)await go;else await sleep(k===hot.length-1?560:300)}
+  if(!hot.length)await qs(500);
+  N.textContent=String(n);await qs(500);
+  const V=$('tallyV');V.textContent=lie?'Liar!':'The bid holds';V.className=lie?'red':'ok';lie?sSlam():sSting();grade.uniforms.flash.value=lie?.2:.1;
+  await qs(1300);
+}
 
 /* ---------- the bid panel ---------- */
 $('bfaces').innerHTML=[2,3,4,5,6].map(f=>`<button class="chipbtn face" data-f="${f}" aria-label="Face ${f}">${dieSvg(f,22)}</button>`).join('');
@@ -116,8 +137,7 @@ function diceRefresh(){
   const mine=S.phase==='you',ok=mine&&bidValid(BID.q,BID.f);
   $('playBtn').disabled=!ok;$('playBtn').innerHTML=`Bid ${BID.q} × ${dieSvg(BID.f,18)}`;
   $('liarBtn').disabled=!(mine&&S.bid&&S.bid.by!==0);
-  const box=$('bidbox');box.hidden=mode==='select'||!seated||!P[0]||!P[0].alive;box.classList.toggle('mine',mine);
-  $('myDice').innerHTML=(P[0]&&P[0].hand||[]).map(x=>dieSvg(+x,26)).join('');
+  const box=$('bidbox');box.hidden=!mine||mode==='select'||!seated||!P[0]||!P[0].alive||!!S.counting;box.classList.toggle('mine',mine);
   $('bq').textContent=BID.q;$('bqm').disabled=!mine||BID.q<=1;$('bqp').disabled=!mine||BID.q>=diceCount();
   box.querySelectorAll('.face').forEach(b=>{b.classList.toggle('on',+b.dataset.f===BID.f);b.disabled=!mine});
   const cl=$('claim');cl.hidden=mode==='select';$('ctable').textContent=`${diceCount()} dice on the table`;
