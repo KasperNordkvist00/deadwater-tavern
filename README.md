@@ -1,4 +1,4 @@
-﻿# Deadwater Tavern
+# Deadwater Tavern
 
 A first-person 3D bluffing card game in a harbour tavern at night. Pick an animal sailor, play cards face down, call liars, and hold your nerve when the revolver comes up. Play solo against bots or online with up to three friends.
 
@@ -10,11 +10,12 @@ A first-person 3D bluffing card game in a harbour tavern at night. Pick an anima
 - `public/js/models.js`: the hats and revolvers made from model files, fitted into the same frame as the sculpted ones
 - `CREDITS.md`: who made each model file, and its license
 
-Adding a model: slim it with `node tools/models/prep.mjs` (run `npm install` in `tools/models` first), read joint positions off `tools/models/measure.html`, and check every character in every hat with `tools/models/lineup.html` (`node tools/models/shot.mjs` takes screenshots of these pages).
-- `public/js/audio.js`: music, ambience, sound effects and voices, all synthesized in the browser
+- `public/js/audio.js`: ambience, sound effects and voices (no music), all synthesized in the browser
 - `public/js/engine.js`: the rules and bots; runs on the host's page
 - `public/js/net.js`: online tables and per-player hand encryption (ECDH + AES-GCM)
 - `public/js/game.js`: what each player sees, input, camera and HUD
 - `netlify/functions/room.mjs`: presence relay for online tables (`/api/room`), stored in Netlify Blobs (store `deadwater-rooms`)
 
 Online: one player starts a table and shares the code; bots fill empty seats. The host's page runs the game. Each player's cards are encrypted for that player, so the relay never sees them.
+
+Adding a model: slim it with `node tools/models/prep.mjs` (run `npm install` in `tools/models` first), read joint positions off `tools/models/measure.html`, and check every character in every hat with `tools/models/lineup.html` (`node tools/models/shot.mjs` takes screenshots of these pages).
