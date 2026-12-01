@@ -109,7 +109,10 @@ const MAT={
 MAT.wall.map.rotation=Math.PI/2;MAT.wall.map.center.set(.5,.5);
 
 /* ---------- the room ---------- */
-const room=new THREE.Group();scene.add(room);
+// DECOR holds the tavern around the table. At an online table it is turned so each player sees the room
+// from the seat they really sit in (the table layer itself always puts you at the near side).
+const DECOR=new THREE.Group();scene.add(DECOR);
+const room=new THREE.Group();DECOR.add(room);
 {
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(12,12),MAT.floor);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;room.add(fl);
   // the wall box reaches below the floor: its bottom face used to sit exactly on the floor and the two fought (flicker)
@@ -151,6 +154,8 @@ const room=new THREE.Group();scene.add(room);
 }
 
 /* ---------- the table ---------- */
+// the card table and what lies on it: kept apart from the room, which can be swapped for the tavern model
+const TABLE_G=new THREE.Group();scene.add(TABLE_G);
 const TABLE_Y=.8,TABLE_R=.95;// a smaller, cozier table (it was 1.15)
 {
   const topTex=canvasTex(1024,1024,(x,w,h)=>{
@@ -164,31 +169,32 @@ const TABLE_Y=.8,TABLE_R=.95;// a smaller, cozier table (it was 1.15)
     const g=x.createRadialGradient(w/2,h/2,w*.2,w/2,h/2,w*.52);g.addColorStop(0,'rgba(255,200,150,.07)');g.addColorStop(1,'rgba(0,0,0,.25)');x.fillStyle=g;x.fillRect(0,0,w,h);
     for(let k=0;k<6;k++){x.strokeStyle='rgba(20,5,0,.18)';x.lineWidth=3;x.beginPath();x.arc(Math.random()*w,Math.random()*h,18+Math.random()*10,0,7);x.stroke()}});
   MAT.felt=M('#ffffff',{map:topTex,roughness:.48,envMapIntensity:.35});
-  room.add(cyl(TABLE_R,TABLE_R,.05,MAT.felt,0,TABLE_Y-.025,0,72));
-  const rim=torus(TABLE_R+.02,.06,MAT.polish,0,TABLE_Y-.01,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(TABLE_R+.02,.06,20,120);room.add(rim);
-  const inlay=torus(.42,.006,MAT.brass,0,TABLE_Y+.003,.05);inlay.rotation.x=Math.PI/2;inlay.geometry=new THREE.TorusGeometry(.42,.006,6,96);inlay.receiveShadow=true;room.add(inlay);
-  room.add(cyl(TABLE_R+.03,TABLE_R-.05,.12,MAT.polish,0,TABLE_Y-.11,0,72));
+  TABLE_G.add(cyl(TABLE_R,TABLE_R,.05,MAT.felt,0,TABLE_Y-.025,0,72));
+  const rim=torus(TABLE_R+.02,.06,MAT.polish,0,TABLE_Y-.01,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(TABLE_R+.02,.06,20,120);TABLE_G.add(rim);
+  const inlay=torus(.42,.006,MAT.brass,0,TABLE_Y+.003,.05);inlay.rotation.x=Math.PI/2;inlay.geometry=new THREE.TorusGeometry(.42,.006,6,96);inlay.receiveShadow=true;TABLE_G.add(inlay);
+  TABLE_G.add(cyl(TABLE_R+.03,TABLE_R-.05,.12,MAT.polish,0,TABLE_Y-.11,0,72));
   const prof=[[.08,0],[.42,0],[.42,.05],[.2,.1],[.13,.25],[.11,.55],[.16,.62],[.16,.68],[0,.68]].map(([r,y])=>new THREE.Vector2(r,y));
-  room.add(sh(new THREE.Mesh(new THREE.LatheGeometry(prof,32),MAT.polish)));
+  TABLE_G.add(sh(new THREE.Mesh(new THREE.LatheGeometry(prof,32),MAT.polish)));
   // props: mugs and coins between the seats
   const mug=(x,z)=>{const g=new THREE.Group();g.position.set(x,TABLE_Y,z);g.rotation.y=Math.random()*6;
-    g.add(cyl(.045,.04,.12,MAT.pewter,0,.06,0),cyl(.041,.041,.012,MAT.foam,0,.115,0));const h=torus(.035,.008,MAT.pewter,.05,.06,0,Math.PI);h.rotation.z=-Math.PI/2;g.add(h);room.add(g)};
-  const coins=(x,z)=>{for(let k=0;k<4+rnd(5);k++)room.add(cyl(.022,.022,.006,MAT.brass,x+(Math.random()-.5)*.006,TABLE_Y+.003+k*.0065,z,20))};
+    g.add(cyl(.045,.04,.12,MAT.pewter,0,.06,0),cyl(.041,.041,.012,MAT.foam,0,.115,0));const h=torus(.035,.008,MAT.pewter,.05,.06,0,Math.PI);h.rotation.z=-Math.PI/2;g.add(h);TABLE_G.add(g)};
+  const coins=(x,z)=>{for(let k=0;k<4+rnd(5);k++)TABLE_G.add(cyl(.022,.022,.006,MAT.brass,x+(Math.random()-.5)*.006,TABLE_Y+.003+k*.0065,z,20))};
   mug(.58,.58);mug(-.61,-.56);coins(-.57,.58);coins(.6,-.56);coins(-.53,.63);
-  const ash=cyl(.06,.05,.025,MAT.iron,.67,TABLE_Y+.012,-.45);room.add(ash);
+  const ash=cyl(.06,.05,.025,MAT.iron,.67,TABLE_Y+.012,-.45);TABLE_G.add(ash);
 }
 
 /* ---------- lamp, light cone and dust ---------- */
 const LAMP_Y=2.35;
+const LAMP_G=new THREE.Group();scene.add(LAMP_G);// the hanging lamp's metalwork (the tavern's chandelier replaces it)
 const spot=new THREE.SpotLight(0xffb36a,3.3,9,.82,.7,1.3);spot.position.set(0,LAMP_Y-.05,0);spot.target.position.set(0,TABLE_Y,0);
 spot.castShadow=true;spot.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);spot.shadow.bias=-.0004;spot.shadow.normalBias=.02;spot.shadow.radius=3;scene.add(spot,spot.target);
 const fill=new THREE.PointLight(0xff9a50,.28,6,2);fill.position.set(0,1.6,0);scene.add(fill);
 scene.add(new THREE.HemisphereLight(0xffc890,0x1a0804,.13));
 {
-  for(let y=LAMP_Y+.2;y<3.45;y+=.07){const l=torus(.02,.006,MAT.iron,0,y,0);l.rotation.y=(y*14)%2>1?Math.PI/2:0;l.castShadow=false;scene.add(l)}
+  for(let y=LAMP_Y+.2;y<3.45;y+=.07){const l=torus(.02,.006,MAT.iron,0,y,0);l.rotation.y=(y*14)%2>1?Math.PI/2:0;l.castShadow=false;LAMP_G.add(l)}
   const prof=[[.05,.22],[.1,.2],[.22,.08],[.36,-.04],[.38,-.06]].map(([r,y])=>new THREE.Vector2(r,y));
-  const shade=mesh(new THREE.LatheGeometry(prof,32),M('#3d4a2c',{metalness:.6,roughness:.4,side:THREE.DoubleSide,envMapIntensity:.6}),0,LAMP_Y,0);shade.castShadow=false;scene.add(shade);
-  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.07,20,14),new THREE.MeshBasicMaterial({color:0xfff0c8}));bulb.position.y=LAMP_Y-.02;scene.add(bulb);
+  const shade=mesh(new THREE.LatheGeometry(prof,32),M('#3d4a2c',{metalness:.6,roughness:.4,side:THREE.DoubleSide,envMapIntensity:.6}),0,LAMP_Y,0);shade.castShadow=false;LAMP_G.add(shade);
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.07,20,14),new THREE.MeshBasicMaterial({color:0xfff0c8}));bulb.position.y=LAMP_Y-.02;LAMP_G.add(bulb);
 }
 const beamMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
   uniforms:{col:{value:new THREE.Color(0xffb766)},str:{value:.11}},
@@ -200,11 +206,12 @@ const dust=(()=>{const n=MOBILE?160:320,p=new Float32Array(n*3);for(let i=0;i<n;
   const tex=canvasTex(32,32,(x)=>{const gr=x.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,230,190,1)');gr.addColorStop(1,'rgba(255,230,190,0)');x.fillStyle=gr;x.fillRect(0,0,32,32)});
   const pts=new THREE.Points(g,new THREE.PointsMaterial({size:.011,map:tex,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending,color:0xffd9a8}));scene.add(pts);return pts})();
 const sconces=[];
-for(const[x,z,ry]of[[-4.92,-2.6,Math.PI/2],[-4.92,1.6,Math.PI/2],[4.92,-1.2,-Math.PI/2],[-1.9,-4.92,0],[1.9,-4.92,0]]){
-  const g=new THREE.Group();g.position.set(x,1.85,z);g.rotation.y=ry;scene.add(g);
+for(const[x,z,ry]of[[-4.92,-2.6,Math.PI/2],[-4.92,1.6,Math.PI/2],[4.92,-1.2,-Math.PI/2],[-1.9,-4.92,0],[1.9,-4.92,0],[-2.6,4.92,Math.PI],[.6,4.92,Math.PI]]){
+  const g=new THREE.Group();g.position.set(x,1.85,z);g.rotation.y=ry;DECOR.add(g);
   g.add(box(.08,.2,.04,MAT.iron,0,0,0),box(.04,.04,.12,MAT.iron,0,-.06,.07),cyl(.03,.03,.12,MAT.white,0,.0,.12));
   const fl=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),new THREE.MeshBasicMaterial({color:0xffc070}));fl.scale.y=1.7;fl.position.set(0,.09,.12);g.add(fl);
-  const l=new THREE.PointLight(0xff9440,.5,4,1.6);l.position.set(0,.15,.25);g.add(l);sconces.push({l,fl})}
+  // only some candles cast real light (each light costs every frame, a lot on phones); the rest just glow
+  let l=null;if([0,2,5].includes(sconces.length)){l=new THREE.PointLight(0xff9440,.5,4,1.6);l.position.set(0,.15,.25);g.add(l)}sconces.push({l,fl})}
 const flashL=new THREE.PointLight(0xffd090,0,5,2);scene.add(flashL);
 const smokeTex=canvasTex(256,256,(x,w,h)=>{for(let i=0;i<60;i++){const X=w/2+(Math.random()-.5)*w*.5,Y=h/2+(Math.random()-.5)*h*.5,R=20+Math.random()*60,g=x.createRadialGradient(X,Y,0,X,Y,R);
   g.addColorStop(0,'rgba(255,240,220,.08)');g.addColorStop(1,'rgba(255,240,220,0)');x.fillStyle=g;x.fillRect(0,0,w,h)}});
@@ -217,7 +224,7 @@ function sceneUpdate(t,dt){
   for(let i=0;i<a.count;i++){let y=a.getY(i)+dt*.02*(1+Math.sin(i))*.6;if(y>TABLE_Y+1.5)y=TABLE_Y+.1;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(t*.3+i)*dt*.01)}
   a.needsUpdate=true;
   // calm flame flicker: a few slow sines, never per-frame noise (which strobes on the floor)
-  sconces.forEach((s,k)=>{const f=.92+Math.sin(t*2.3+k*3)*.03+Math.sin(t*5.1+k)*.02+Math.sin(t*.7+k*2)*.02;s.l.intensity=.5*f;s.fl.scale.set(f,1.7*f,f)});
+  sconces.forEach((s,k)=>{const f=.92+Math.sin(t*2.3+k*3)*.03+Math.sin(t*5.1+k)*.02+Math.sin(t*.7+k*2)*.02;if(s.l)s.l.intensity=.5*f;s.fl.scale.set(f,1.7*f,f)});
   spot.intensity=3.3+Math.sin(t*2.1)*.04;flashL.intensity*=.8;
   smoke.forEach(m=>{m.quaternion.copy(cam.quaternion);m.rotateZ(m.userData.ph+t*.03);m.position.x+=Math.sin(t*m.userData.s*3+m.userData.ph)*dt*.03;m.position.y+=Math.cos(t*.2+m.userData.ph)*dt*.01});
 }
