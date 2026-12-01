@@ -15,7 +15,7 @@ R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x070403);
 scene.fog=new THREE.FogExp2(0x0e0604,.1);
-const cam=new THREE.PerspectiveCamera(60,1,.02,40);scene.add(cam);
+const cam=new THREE.PerspectiveCamera(60,1,.05,30);scene.add(cam);
 const pmrem=new THREE.PMREMGenerator(R);
 scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),.04).texture;
 
@@ -106,11 +106,11 @@ const room=new THREE.Group();scene.add(room);
     x.strokeStyle='#b5822c';x.lineWidth=10;for(const r of[240,200,120]){x.beginPath();x.arc(w/2,h/2,r,0,7);x.stroke()}
     x.lineWidth=4;for(let a=0;a<24;a++){const t=a/24*Math.PI*2;x.beginPath();x.moveTo(w/2+Math.cos(t)*130,h/2+Math.sin(t)*130);x.lineTo(w/2+Math.cos(t)*195,h/2+Math.sin(t)*195);x.stroke()}
     for(let i=0;i<6000;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.15})`;x.fillRect(Math.random()*w,Math.random()*h,2,2)}}),roughness:1}));
-  rug.rotation.x=-Math.PI/2;rug.position.y=.005;rug.receiveShadow=true;room.add(rug);
+  rug.rotation.x=-Math.PI/2;rug.position.y=.012;rug.receiveShadow=true;room.add(rug);
   // window with moonlight on the left wall
-  const win=new THREE.Group();win.position.set(-4.97,1.9,-.6);win.rotation.y=Math.PI/2;room.add(win);
+  const win=new THREE.Group();win.position.set(-4.93,1.9,-.6);win.rotation.y=Math.PI/2;room.add(win);
   const glass=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.1),new THREE.MeshBasicMaterial({color:0x2a4c86}));win.add(glass);
-  const moon=new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0xdfe8ff}));moon.position.set(.35,.25,-.01);moon.rotation.y=Math.PI;win.add(moon);
+  const moon=new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0xdfe8ff}));moon.position.set(.35,.25,.012);win.add(moon);
   win.add(box(1.55,.08,.1,MAT.wood,0,.58,0),box(1.55,.08,.1,MAT.wood,0,-.58,0),box(.08,1.2,.1,MAT.wood,-.73,0,0),box(.08,1.2,.1,MAT.wood,.73,0,0),box(.05,1.1,.06,MAT.wood,0,0,0),box(1.4,.05,.06,MAT.wood,0,0,0));
   const moonL=new THREE.DirectionalLight(0x7f9fe0,.35);moonL.position.set(-6,3.5,-.6);moonL.target.position.set(0,.8,0);room.add(moonL,moonL.target);
   // bar counter and back shelf
@@ -151,7 +151,7 @@ const TABLE_Y=.8;
   MAT.felt=M('#ffffff',{map:topTex,roughness:.48,envMapIntensity:.35});
   room.add(cyl(1.15,1.15,.05,MAT.felt,0,TABLE_Y-.025,0,72));
   const rim=torus(1.17,.06,MAT.polish,0,TABLE_Y-.01,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(1.17,.06,20,120);room.add(rim);
-  const inlay=torus(.42,.006,MAT.brass,0,TABLE_Y+.0015,.05);inlay.rotation.x=Math.PI/2;inlay.geometry=new THREE.TorusGeometry(.42,.006,6,96);inlay.receiveShadow=true;room.add(inlay);
+  const inlay=torus(.42,.006,MAT.brass,0,TABLE_Y+.003,.05);inlay.rotation.x=Math.PI/2;inlay.geometry=new THREE.TorusGeometry(.42,.006,6,96);inlay.receiveShadow=true;room.add(inlay);
   room.add(cyl(1.18,1.1,.12,MAT.polish,0,TABLE_Y-.11,0,72));
   const prof=[[.08,0],[.42,0],[.42,.05],[.2,.1],[.13,.25],[.11,.55],[.16,.62],[.16,.68],[0,.68]].map(([r,y])=>new THREE.Vector2(r,y));
   room.add(sh(new THREE.Mesh(new THREE.LatheGeometry(prof,32),MAT.polish)));
@@ -166,7 +166,7 @@ const TABLE_Y=.8;
 /* ---------- lamp, light cone and dust ---------- */
 const LAMP_Y=2.35;
 const spot=new THREE.SpotLight(0xffb36a,3.3,9,.82,.7,1.3);spot.position.set(0,LAMP_Y-.05,0);spot.target.position.set(0,TABLE_Y,0);
-spot.castShadow=true;spot.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);spot.shadow.bias=-.0004;spot.shadow.radius=3;scene.add(spot,spot.target);
+spot.castShadow=true;spot.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);spot.shadow.bias=-.0004;spot.shadow.normalBias=.02;spot.shadow.radius=3;scene.add(spot,spot.target);
 const fill=new THREE.PointLight(0xff9a50,.28,6,2);fill.position.set(0,1.6,0);scene.add(fill);
 scene.add(new THREE.HemisphereLight(0xffc890,0x1a0804,.13));
 {
@@ -208,10 +208,10 @@ function sceneUpdate(t,dt){
 
 /* ---------- cards ---------- */
 const RANKS=['jack','queen','king','ace'];
-const NAME={jack:'Jacks',queen:'Queens',king:'Kings',ace:'Aces',joker:'Joker'};
-const LETTER={jack:'J',queen:'Q',king:'K',ace:'A',joker:'\u2605'};
-const EMBLEM={jack:'hook',queen:'rose',king:'crown',ace:'anchor',joker:'skull'};
-const INK={jack:'#1d3f66',queen:'#a3241c',king:'#1b1410',ace:'#1b1410',joker:'#a3241c'};
+const NAME={jack:'Jacks',queen:'Queens',king:'Kings',ace:'Aces',joker:'Joker',kraken:'Kraken'};
+const LETTER={jack:'J',queen:'Q',king:'K',ace:'A',joker:'\u2605',kraken:'\u2742'};
+const EMBLEM={jack:'hook',queen:'rose',king:'crown',ace:'anchor',joker:'skull',kraken:'kraken'};
+const INK={jack:'#1d3f66',queen:'#a3241c',king:'#1b1410',ace:'#1b1410',joker:'#a3241c',kraken:'#0f5a55'};
 function rr(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()}
 function dot(x,cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill()}
 function drawIcon(x,r,col){
@@ -219,6 +219,9 @@ function drawIcon(x,r,col){
   if(r==='crown'){x.fillStyle=col||'#c8901e';x.fill(P('M5 31 7 11l8 10 5-13 5 13 8-10 2 20Z'));x.fillStyle=col||'#8a5d10';x.fillRect(5,31,30,4);x.fillStyle='#b8322a';dot(x,20,24,2.5);dot(x,13,27,1.5);dot(x,27,27,1.5)}
   if(r==='skull'){x.fillStyle=col||'#2f2926';dot(x,20,17,12);rr(x,13,24,14,10,3);x.fill();x.fillStyle='#f4ecdb';dot(x,15.5,17,3.4);dot(x,24.5,17,3.4);x.beginPath();x.moveTo(20,20);x.lineTo(18.5,23);x.lineTo(21.5,23);x.fill();x.strokeStyle='#f4ecdb';x.lineWidth=1.5;x.stroke(P('M17 30v4M20 30v4M23 30v4'))}
   if(r==='anchor'){x.strokeStyle=col||'#1d4f7a';x.lineWidth=3.4;x.lineCap='round';x.beginPath();x.arc(20,7,3.5,0,Math.PI*2);x.stroke();x.stroke(P('M20 11v24M12 16h16M7 24q2 11 13 11 11 0 13-11'))}
+  if(r==='kraken'){x.fillStyle=col||'#0f5a55';dot(x,20,12,9);x.fillRect(11,12,18,6);x.strokeStyle=col||'#0f5a55';x.lineWidth=3.2;x.lineCap='round';
+    for(const[a,b2,c2]of[[12,4,30],[16,10,36],[20,20,37],[24,30,36],[28,36,30]])x.stroke(P(`M${a} 17q${(b2-a)*.6} 8 ${b2-a} ${c2-17}q2 2 4 0`));
+    x.fillStyle='#e8f4ef';dot(x,16,11,2.4);dot(x,24,11,2.4);x.fillStyle='#08201e';dot(x,16.5,11.5,1.2);dot(x,24.5,11.5,1.2)}
   if(r==='hook'){x.strokeStyle=col||'#3b4b5c';x.lineWidth=3.6;x.lineCap='round';x.stroke(P('M24 4v18a8 8 0 1 1-16 0v-3'));x.fillStyle=col||'#3b4b5c';dot(x,24,4,3);x.beginPath();x.moveTo(8,19);x.lineTo(4,24);x.lineTo(11,22);x.fill()}
   if(r==='rose'){x.fillStyle='#3d6b2a';x.fill(P('M19 22h2v14h-2zM20 30q-8-1-9-6q7 0 9 6zM20 28q8-1 9-6q-7 0-9 6z'));x.fillStyle=col||'#b8322a';
     for(let k=0;k<6;k++){const a=k/6*Math.PI*2;dot(x,20+Math.cos(a)*5,13+Math.sin(a)*5,5.2)}x.fillStyle='#7a1712';dot(x,20,13,4.2);x.fillStyle=col||'#c7443a';dot(x,20,13,2.2)}
@@ -229,8 +232,8 @@ function cardTex(r){
   if(CTEX[r])return CTEX[r];
   return CTEX[r]=canvasTex(384,538,(x,w,h)=>{
     x.clearRect(0,0,w,h);rr(x,2,2,w-4,h-4,30);
-    if(r==='back'){
-      const bc=(typeof cardBackColors==='function'&&cardBackColors())||['#6a1712','#531009','#d9a441'];
+    if(r==='back'||r.startsWith('back:')){
+      const bc=(typeof backColorsFor==='function'&&backColorsFor(r))||['#6a1712','#531009','#d9a441'];
       x.fillStyle=bc[0];x.fill();x.save();x.clip();x.strokeStyle=bc[1];x.lineWidth=9;
       for(let i=-h;i<w+h;i+=22){x.beginPath();x.moveTo(i,0);x.lineTo(i+h,h);x.stroke();x.beginPath();x.moveTo(i,h);x.lineTo(i+h,0);x.stroke()}
       x.restore();x.lineWidth=8;x.strokeStyle=bc[2];rr(x,4,4,w-8,h-8,28);x.stroke();rr(x,26,26,w-52,h-52,18);x.lineWidth=3;x.stroke();
@@ -247,7 +250,7 @@ function cardTex(r){
       // centre: emblem with the rank's big letter behind it
       x.globalAlpha=.12;x.fillStyle=ink;x.font="400 300px 'Pirata One', Georgia, serif";x.textAlign='center';x.fillText(LETTER[r],w/2,h/2+100);x.globalAlpha=1;
       x.save();x.translate(w/2-104,h/2-120);x.scale(5.2,5.2);drawIcon(x,em);if(r==='joker'){x.translate(0,-2);drawIcon(x,'wild','#e0b23c')}x.restore();
-      x.fillStyle=ink;x.font="400 46px 'Pirata One', Georgia, serif";x.fillText(r==='joker'?'Joker':NAME[r].slice(0,-1),w/2,h-96);
+      x.fillStyle=ink;x.font="400 46px 'Pirata One', Georgia, serif";x.fillText(r==='joker'||r==='kraken'?NAME[r]:NAME[r].slice(0,-1),w/2,h-96);
     }
   });
 }
@@ -259,8 +262,8 @@ const EDGE_MAT=new THREE.MeshStandardMaterial({color:0xe9e0cc,roughness:.8});
 const CMAT={},CMATB={},CLIE={};
 function cardMat(r,basic){const K=basic?CMATB:CMAT;return K[r]||(K[r]=basic?new THREE.MeshBasicMaterial({map:cardTex(r),alphaTest:.5,color:0xe6dcc6}):new THREE.MeshStandardMaterial({map:cardTex(r),alphaTest:.5,roughness:.55,envMapIntensity:.25}))}
 function lieMat(r){return CLIE[r]||(CLIE[r]=new THREE.MeshStandardMaterial({map:cardTex(r),alphaTest:.5,roughness:.55,envMapIntensity:.25,emissive:new THREE.Color(0x8a0c0c)}))}
-function cardMesh(r,basic){
-  const g=new THREE.Group(),f=new THREE.Mesh(CARDG,cardMat(r,basic)),b=new THREE.Mesh(CARDG,cardMat('back',basic));
+function cardMesh(r,basic,backKey){
+  const g=new THREE.Group(),f=new THREE.Mesh(CARDG,cardMat(r,basic)),b=new THREE.Mesh(CARDG,cardMat(backKey||'back',basic));
   f.position.z=.0006;b.position.z=-.0006;b.rotation.y=Math.PI;f.castShadow=b.castShadow=!basic;g.add(f,b);
   if(!basic){const e=new THREE.Mesh(CARD_EDGE,EDGE_MAT);e.castShadow=true;g.add(e)}
   g.userData={rank:r,front:f};

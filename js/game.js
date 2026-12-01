@@ -61,7 +61,7 @@ async function enterLobby(code,host){
   lobbyNick=cleanText($('nick').value,16)||ROSTER[pick].name;$('netMsg').textContent='Joining…';$('create').disabled=$('join').disabled=true;
   try{await netJoin(code,host,lobbyNick,ROSTER[pick].id)}catch(e){$('netMsg').textContent=e.message==='offline'?'Online play is not available here.':'Could not connect. Check your internet and try again.';$('create').disabled=$('join').disabled=false;return}
   $('create').disabled=$('join').disabled=false;
-  $('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');netSet({cos:myCos(),stake:host?stake:0});renderLobby();
+  $('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');netSet({cos:myCos(),stake:host?stake:0,gm:host?gameMode:''});renderLobby();
 }
 function renderLobby(){
   if($('lobby').hidden||!NET.table)return;
@@ -72,6 +72,7 @@ function renderLobby(){
   $('lobbyStart').hidden=!host;$('botRow').hidden=!host;$('lobbyWait').hidden=host;
   const humans=Math.min(4,ps.length);$('lobbyStart').disabled=host&&!bots&&humans<2;
   $('lobbyWait').textContent=netHost()?'Waiting for the host to deal…':'Waiting for the host…';
+  const hm=host?gameMode:(netHost()&&MODES[netHost().presence.gm]?netHost().presence.gm:'classic');$('lobbyMode').textContent=`Mode: ${MODES[hm]}`;
   const hs=host?stake:Math.max(0,(netHost()&&netHost().presence.stake)|0);$('lobbyStake').textContent=hs?`Stake: ${hs} coins each. The winner takes the pot.`:'Friendly game: no stake.';
   $('lobbyNote').textContent=ps.length>4?`${ps.length-4} more will watch until a seat frees up.`:host&&!bots&&humans<2?'Without bots you need at least one friend at the table.':'';
 }
@@ -81,16 +82,16 @@ $('lobbyLeave').onclick=async()=>{await netLeave();panel('pickCard')};
 function hostStart(){
   const ps=netPeerList(),others=ps.filter(p=>!(p.isMe&&p.sameTab)&&p.presence.role!=='host').slice(0,3),bots=$('lobbyBots').checked;
   const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,pid:PID,cos:myCos()}];
-  const cosOf=c=>c&&typeof c==='object'?{c:String(c.c||'').slice(0,7),h:String(c.h||'').slice(0,12),g:String(c.g||'').slice(0,7)}:null;
-  others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||''),cos:cosOf(p.presence.cos)}));
+  const cleanCos=c=>c&&typeof c==='object'?{c:String(c.c||'').slice(0,7),h:String(c.h||'').slice(0,12),g:String(c.g||'').slice(0,7),b:String(c.b||'').slice(0,12)}:null;
+  others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||''),cos:cleanCos(p.presence.cos)}));
   if(bots||seats.length<2){const used=new Set(seats.map(s=>s.sp)),pool=ROSTER.filter(r=>!used.has(r.id)).sort(()=>Math.random()-.5);
     while(seats.length<4){const r=pool.shift()||ROSTER[rnd(6)];seats.push({kind:'ai',name:r.name,sp:r.id})}}
-  enterGame();engRun(seats,{online:true,stake});
+  enterGame();engRun(seats,{online:true,stake,mode:gameMode});
 }
 function startSolo(){
   if(NET.table)netLeave();
   const you=ROSTER[pick],others=ROSTER.filter((_,k)=>k!==pick).sort(()=>Math.random()-.5).slice(0,3);
-  enterGame();engRun([{kind:'human',name:'You',sp:you.id,pid:PID,cos:myCos()},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false,stake});
+  enterGame();engRun([{kind:'human',name:'You',sp:you.id,pid:PID,cos:myCos()},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false,stake,mode:gameMode});
 }
 function enterGame(){
   if(preview){scene.remove(preview.root);preview=null}
@@ -135,7 +136,8 @@ function myHand(hv){
 
 /* ---------- table helpers ---------- */
 function updFan(l){const c=C[l];if(!c||!c.fan)return;const n=P[l]&&P[l].alive?P[l].count:0;
-  while(c.fan.children.length<5){const m=cardMesh('back');m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.92);c.fan.add(m)}
+  const bk=cast[l]&&cast[l].back||'back:classic';if(c.fanBack!==bk){while(c.fan.children.length)c.fan.remove(c.fan.children[0]);c.fanBack=bk}
+  while(c.fan.children.length<5){const m=cardMesh('back',false,bk);m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.92);c.fan.add(m)}
   c.fan.children.forEach((m,k)=>{m.visible=k<n;const o=k-(n-1)/2,th=o*.2;m.position.set(Math.sin(th)*.05,Math.cos(th)*.05-.045+.02,k*.002);m.rotation.z=-th})}
 function buildHand(hidden){hand.forEach(m=>handG.remove(m));hand=(P[0].hand||[]).map((r,k)=>{const m=cardMesh(r,true);m.visible=!hidden;const s=handSlot(k,P[0].hand.length);m.position.copy(s);if(!hidden)m.position.y-=.25;handG.add(m);return m})}
 function clearPile(){(S.pile||[]).forEach(m=>scene.remove(m));S.pile=[]}
@@ -186,7 +188,7 @@ const HANDLERS={
     try{R.compile(scene,cam)}catch(e){}
   },
   async deal(ev){
-    S.round=ev.r|0;S.table=RANKS.includes(ev.tb)?ev.tb:'king';S.last=null;S.turn=null;S.phase='';clearPile();
+    S.round=ev.r|0;S.mode=MODES[ev.md]?ev.md:'classic';S.table=RANKS.includes(ev.tb)?ev.tb:'king';S.last=null;S.turn=null;S.phase='';clearPile();
     live().forEach(l=>{P[l].count=0;P[l].bubble='';updFan(l)});
     setTableCard(S.table);
     say(`Round ${S.round}. The table card is <em>${NAME[S.table]}</em>.`);refresh();
@@ -240,13 +242,13 @@ const HANDLERS={
       if(c&&!Q.length){
         await tween(330,k=>c.a.grab=k,ease);
         P[l].count=Math.max(0,P[l].count-n);updFan(l);sCard();
-        for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;c.armR.paw.add(m);m.position.set(.006*k,-.1,.04);m.rotation.set(0,Math.PI,k*.14);m.scale.setScalar(.92);meshes.push(m)}
+        for(let k=0;k<n;k++){const m=cardMesh('back',false,cast[l].back);m.userData.rank=null;c.armR.paw.add(m);m.position.set(.006*k,-.1,.04);m.rotation.set(0,Math.PI,k*.14);m.scale.setScalar(.92);meshes.push(m)}
         await tween(320,k=>{c.a.grab=1-k;c.a.reach=k},ease);
         meshes.forEach(m=>{scene.attach(m);m.scale.setScalar(1)});
         tween(520,k=>c.a.reach=1-k,ease);
       }else{
         const from=new THREE.Vector3();if(c)c.fan.getWorldPosition(from);
-        for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;m.position.copy(from);if(c)m.quaternion.copy(c.root.quaternion);scene.add(m);meshes.push(m)}
+        for(let k=0;k<n;k++){const m=cardMesh('back',false,cast[l]&&cast[l].back);m.userData.rank=null;m.position.copy(from);if(c)m.quaternion.copy(c.root.quaternion);scene.add(m);meshes.push(m)}
         P[l].count=Math.max(0,P[l].count-n);updFan(l);
       }
     }
@@ -260,6 +262,7 @@ const HANDLERS={
     await qs(300);
   },
   say(ev){const l=li(ev.s);if(!P[l])return;bubble(l,ev.x);const c=C[l];if(!c)return;if(ev.tl){c.a.tell=1.4;c.a.tellType=cast[l].tell}if(ev.md)setMood(c,ev.md,2);if(ev.lg)c.a.laugh=.8},
+  kraken(ev){const t=li(ev.s);say(`The Kraken rises. Everyone except ${me0(t)?'you':esc(P[t].name)} lifts the revolver.`);grade.uniforms.flash.value=.25;if(C[t]){C[t].a.laugh=1.5;setMood(C[t],'smug',4)}for(let k=0;k<4;k++)if(C[k]&&k!==t)setMood(C[k],'scared',5)},
   away(ev){const l=li(ev.s);if(!P[l])return;P[l].away=!!ev.w;if(ev.w)say(`${esc(P[l].name)} lost their connection. Their seat is kept for them.`);else say(`${esc(P[l].name)} is back.`)},
   async call(ev){
     const c=li(ev.s),t=li(ev.tg);S.phase='';S.waitAck=0;S.turnEnd=0;sSlam();bubble(c,ev.x||'Liar!');
@@ -268,10 +271,11 @@ const HANDLERS={
   },
   async rev(ev){
     if(!S.last)return;const t=li(ev.s),lie=!!ev.l,cards=Array.isArray(ev.c)?ev.c:[];
-    S.last.meshes.forEach((m,k)=>setCardFace(m,RANKS.includes(cards[k])||cards[k]==='joker'?cards[k]:'joker',false));
+    S.last.meshes.forEach((m,k)=>setCardFace(m,RANKS.includes(cards[k])||cards[k]==='joker'||cards[k]==='kraken'?cards[k]:'joker',false));
     await flipUp();await reveal();
     S.last.meshes.forEach(m=>{if(!isTrue(m.userData.rank))setCardFace(m,m.userData.rank,true)});
     const caller=S.turn;
+    if(ev.k){say(`<em>The Kraken!</em> ${esc(who(t))} ${vb(t,'threw','threw')} it.`);sDoom();shake=.02;await qs(1700);await settle();return}
     say(lie?`${esc(who(t))} ${vb(t,'was','were')} <em>lying</em>.`:`All true. ${caller!=null?esc(who(caller))+' '+vb(caller,'was','were'):'The caller was'} <em>wrong</em>.`);
     if(ev.x)bubble(t,ev.x);
     if(C[t]){if(lie)setMood(C[t],'sad',3);else{C[t].a.laugh=.9;setMood(C[t],'smug',3)}}
@@ -406,7 +410,7 @@ for(const k of['music','sfx','amb']){const el=$('v-'+k);el.value=Math.round(AUD.
 $('v-mute').checked=AUD.muted;$('v-mute').onchange=()=>{audio();setMuted($('v-mute').checked)};
 $('sndClose').onclick=()=>{$('snd').hidden=true};
 $('helpBtn').onclick=()=>{$('help').hidden=false};
-$('shopBtn').onclick=()=>{audio();openShop()};$('shopClose').onclick=()=>{$('shop').hidden=true};
+$('shopBtn').onclick=()=>{audio();openShop()};$('shopClose').onclick=()=>{closeShop()};
 $('boardBtn').onclick=()=>{audio();openBoard()};$('boardClose').onclick=()=>{$('board').hidden=true};
 $('boardSave').onclick=()=>{const n=cleanText($('boardName').value,16);if(n.length<2)return;WALLET.name=n;saveWallet();submitScore();setTimeout(openBoard,600)};
 $('helpClose').onclick=()=>{$('help').hidden=true};
@@ -445,7 +449,7 @@ function refresh(){
     if(S.last&&P[S.last.by]){$('cwho').textContent=me0(S.last.by)?'You':P[S.last.by].name;$('cwhat').innerHTML=`claims <b>${S.last.n} \u00d7 ${esc(NAME[S.table])}</b>`}
     else{$('cwho').textContent='Waiting for';$('cwhat').innerHTML='the first claim'}}
   $('ctrls').hidden=!(mine&&FINE);
-  $('chip').innerHTML=S.table?`Round ${S.round} · Table: <b>${NAME[S.table]}</b>${NET.table&&NET.code?` · Code <b>${esc(NET.code)}</b>`:''}`:'';
+  $('chip').innerHTML=S.table?`${MODES[S.mode||'classic']} \u00b7 Round ${S.round} · Table: <b>${NAME[S.table]}</b>${NET.table&&NET.code?` · Code <b>${esc(NET.code)}</b>`:''}`:'';
   if(P[0]&&seated&&cast[0])$('me').innerHTML=`<b>${esc(NET.table?P[0].name:cast[0].name)}</b> <span class="dots">${dots(P[0].pulls)}</span>`;
 }
 function tagsUpdate(now){

@@ -16,7 +16,8 @@ const ENG={on:false,online:false,gid:'',seats:[],local:0,round:0,table:null,last
 const spInfo=sp=>ROSTER.find(r=>r.id===sp)||ROSTER[0];
 const eTrue=c=>c===ENG.table||c==='joker';
 const pickLine=a=>a[rnd(a.length)];
-const CODE={jack:'j',queen:'q',king:'k',ace:'a',joker:'x'},DECODE={j:'jack',q:'queen',k:'king',a:'ace',x:'joker'};
+const CODE={jack:'j',queen:'q',king:'k',ace:'a',joker:'x',kraken:'z'},DECODE={j:'jack',q:'queen',k:'king',a:'ace',x:'joker',z:'kraken'};
+const MODES={classic:"Liar's Deck",kraken:"Kraken's Deck"};
 const TURN_MS=40000,AWAY_TURN_MS=12000,TRIGGER_MS=15000;
 function pubSeats(){return ENG.seats.map(s=>({p:s.pid||null,n:s.name,s:s.sp,a:s.alive?1:0,c:s.hand.length,u:s.pulls,k:s.kind==='ai'?1:0,w:s.away?1:0,x:s.cos||null}))}
 let pubT=null;
@@ -51,12 +52,14 @@ function aiDecide(i,must){
   const s=ENG.seats[i],t=spInfo(s.sp).trait,h=s.hand,n=ENG.seats.length;
   if(ENG.last&&ENG.last.by!==i){
     if(must)return{type:'call'};
-    const mine=h.filter(eTrue).length,avail=8-mine;if(ENG.claimed>avail)return{type:'call'};
+    const mine=h.filter(eTrue).length,avail=(ENG.mode==='kraken'?7:8)-mine;if(ENG.claimed>avail)return{type:'call'};
     const by=ENG.seats[ENG.last.by];
     const sus=.06+ENG.claimed/avail*(n<4?.55:.45)+(ENG.last.n-1)*.1+t.sus+(by.hand.length===0?.12:0)+(mine===0?.15:0)-s.pulls*.03+(by.kind!=='ai'?ENG.trust:0);
     if(Math.random()<sus)return{type:'call'};
   }
   const tr=[],li=[];h.forEach((c,k)=>(eTrue(c)?tr:li).push(k));let ix;
+  // a bot holding the Kraken likes to slip it in alone and hope someone calls
+  const kr=h.indexOf('kraken');if(kr>=0&&Math.random()<.45)return{type:'play',ix:[kr]};
   if(tr.length){ix=tr.slice(0,Math.min(tr.length,1+(Math.random()<.45?1:0)+(Math.random()<.15?1:0)));if(li.length&&ix.length<3&&Math.random()<t.bluff*.5)ix.push(li[0])}
   else ix=li.slice(0,Math.min(li.length,Math.random()<t.bluff?2:1));
   if(!ix.length)return ENG.last&&ENG.last.by!==i?{type:'call'}:{type:'play',ix:[0]};
@@ -103,18 +106,18 @@ function engEmoteReact(g,k){
 /* ---------- the match ---------- */
 async function engRun(seats,opt){
   engStop();const run=ENG.run;
-  Object.assign(ENG,{on:true,online:!!(opt&&opt.online),stake:(opt&&opt.stake)|0,local:0,gid:Math.random().toString(36).slice(2,8),log:[],ev:0,hv:0,sealed:{},round:0,last:null,claimed:0,trust:0,wait:null});
+  Object.assign(ENG,{on:true,online:!!(opt&&opt.online),stake:(opt&&opt.stake)|0,mode:MODES[opt&&opt.mode]?opt.mode:'classic',local:0,gid:Math.random().toString(36).slice(2,8),log:[],ev:0,hv:0,sealed:{},round:0,last:null,claimed:0,trust:0,wait:null});
   ENG.seats=seats.map(s=>Object.assign({},s,{alive:true,hand:[],pulls:0,bullet:1+rnd(6),away:false}));
   const n=ENG.seats.length,live=()=>run===ENG.run,alive=()=>ENG.seats.filter(s=>s.alive);
   engEmit({t:'start'});await sleep(2000);if(!live())return;
   let starter=rnd(n);
   while(alive().length>1){
-    const deck=[];RANKS.forEach(r=>{for(let k=0;k<6;k++)deck.push(r)});deck.push('joker','joker');
+    const deck=[];RANKS.forEach(r=>{for(let k=0;k<6;k++)deck.push(r)});if(ENG.mode==='kraken')deck.push('joker','kraken');else deck.push('joker','joker');
     for(let k=deck.length-1;k>0;k--){const j=rnd(k+1);[deck[k],deck[j]]=[deck[j],deck[k]]}
     ENG.seats.forEach(s=>{s.hand=s.alive?deck.splice(0,5):[]});
     ENG.round++;ENG.table=RANKS[rnd(RANKS.length)];ENG.last=null;ENG.claimed=0;ENG.hv++;
     await Promise.all(ENG.seats.map((s,i)=>sealHand(i)));if(!live())return;
-    engEmit({t:'deal',r:ENG.round,tb:ENG.table,hv:ENG.hv});
+    engEmit({t:'deal',r:ENG.round,tb:ENG.table,hv:ENG.hv,md:ENG.mode});
     await sleep(1000+alive().length*5*DEAL_GAP+900);if(!live())return;
     let i=starter;
     for(;;){
@@ -132,14 +135,20 @@ async function engRun(seats,opt){
       }
       const ti=ENG.last.by,lie=ENG.last.cards.some(c=>!eTrue(c)),loser=lie?ti:i,tgt=ENG.seats[ti];
       engEmit({t:'call',s:i,tg:ti,x:s.kind==='ai'?pickLine(LINES.call):'Liar!'});await sleep(1100);if(!live())return;
-      engEmit({t:'rev',s:ti,c:ENG.last.cards,l:lie?1:0,x:tgt.kind==='ai'?pickLine(lie?LINES.caught:LINES.honest):''});await sleep(4000);if(!live())return;
-      const L=ENG.seats[loser];L.pulls++;const dead=L.pulls===L.bullet;
-      engEmit({t:'lift',s:loser,u:L.pulls,dl:L.kind==='ai'?0:Math.round(TRIGGER_MS/1000)});
-      await sleep(1000);if(!live())return;await waitTrigger(loser);if(!live())return;
-      if(dead){L.alive=false;L.hand=[]}
-      engEmit({t:'shot',s:loser,d:dead?1:0,x:!dead&&L.kind==='ai'?pickLine(LINES.survive):''});
-      await sleep(dead?3400:2900);if(!live())return;
-      starter=L.alive?loser:nextOf(loser);break;
+      const kraken=ENG.mode==='kraken'&&ENG.last.cards.includes('kraken');
+      engEmit({t:'rev',s:ti,c:ENG.last.cards,l:lie?1:0,k:kraken?1:0,x:tgt.kind==='ai'&&!kraken?pickLine(lie?LINES.caught:LINES.honest):''});await sleep(4000);if(!live())return;
+      // the Kraken: everyone except the one who threw it faces the revolver, in turn order
+      let losers=[loser];
+      if(kraken){losers=[];for(let k=1;k<n;k++){const q=(ti+k)%n;if(ENG.seats[q].alive)losers.push(q)}engEmit({t:'kraken',s:ti});await sleep(2600);if(!live())return}
+      for(const lo of losers){
+        if(alive().length<2)break;const L=ENG.seats[lo];if(!L.alive)continue;L.pulls++;const dead=L.pulls===L.bullet;
+        engEmit({t:'lift',s:lo,u:L.pulls,dl:L.kind==='ai'?0:Math.round(TRIGGER_MS/1000)});
+        await sleep(1000);if(!live())return;await waitTrigger(lo);if(!live())return;
+        if(dead){L.alive=false;L.hand=[]}
+        engEmit({t:'shot',s:lo,d:dead?1:0,x:!dead&&L.kind==='ai'?pickLine(LINES.survive):''});
+        await sleep(dead?3400:2900);if(!live())return;
+      }
+      const base=kraken?ti:loser;starter=ENG.seats[base].alive?base:nextOf(base);break;
     }
   }
   ENG.wait=null;engEmit({t:'over',w:ENG.seats.indexOf(alive()[0])});

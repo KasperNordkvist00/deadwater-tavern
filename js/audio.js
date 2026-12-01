@@ -83,7 +83,7 @@ function startMusic(){
 function setTension(on){
   AUD.tension=on?1:0;if(!ac)return;const t=ac.currentTime;
   AUD.mfilt.frequency.setTargetAtTime(on?420:5200,t,.25);
-  if(on&&!AUD.drone){const g=ac.createGain();g.gain.value=0;g.connect(AUD.music);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=260;f.connect(g);
+  if(false&&on&&!AUD.drone){const g=ac.createGain();g.gain.value=0;g.connect(AUD.music);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=260;f.connect(g);
     const os=[38,45,50.05].map(m=>{const o=ac.createOscillator();o.type='sine';o.frequency.value=mtof(m);o.connect(f);o.start();return o});
     g.gain.setTargetAtTime(.12,t,.6);AUD.drone={g,os}}
   if(!on&&AUD.drone){const d=AUD.drone;AUD.drone=null;d.g.gain.setTargetAtTime(0,t,.4);setTimeout(()=>d.os.forEach(o=>o.stop()),2500)}
@@ -93,20 +93,17 @@ function setTension(on){
 function loopNoise(buf,filt,freq,q,vol){const s=ac.createBufferSource();s.buffer=buf;s.loop=true;const f=ac.createBiquadFilter();f.type=filt;f.frequency.value=freq;f.Q.value=q||.7;
   const g=ac.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(AUD.amb);s.start();return{f,g}}
 function startAmbience(){
-  // soft rain: brown noise, gently filtered, no hiss
-  const rain=ac.createBufferSource();rain.buffer=AUD.brown;rain.loop=true;
-  const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=300;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;
-  const rg=ac.createGain();rg.gain.value=.09;rain.connect(hp).connect(lp).connect(rg).connect(AUD.amb);rain.start();
-  // slow sea swell
-  const sea=ac.createBufferSource();sea.buffer=AUD.brown;sea.loop=true;const sl=ac.createBiquadFilter();sl.type='lowpass';sl.frequency.value=260;
-  const sg=ac.createGain();sg.gain.value=.05;sea.connect(sl).connect(sg).connect(AUD.amb);sea.start(ac.currentTime,1.3);
-  setInterval(()=>{if(ac)sg.gain.setTargetAtTime(.03+Math.random()*.06,ac.currentTime,2.5)},4000);
+  // a real tavern: the fire crackles, wood settles, glasses clink across the room. No looping hum.
+  (function crackle(){setTimeout(()=>{if(ac){const t=ac.currentTime,n=1+rnd(4);for(let k=0;k<n;k++){const d=.01+Math.random()*.03;
+    burst(t+k*Math.random()*.12,d,.06+Math.random()*.12,'bandpass',800+Math.random()*2600,1.2,AUD.amb)}}crackle()},120+Math.random()*700)})();
+  (function pop(){setTimeout(()=>{if(ac){const t=ac.currentTime;burst(t,.06,.22,'lowpass',1400,1,AUD.amb);burst(t+.02,.12,.05,'bandpass',500,2,AUD.amb)}pop()},4000+Math.random()*9000)})();
+  (function settle(){setTimeout(()=>{if(ac){const t=ac.currentTime;burst(t,.18,.05,'lowpass',260,1,AUD.amb);burst(t+.05,.05,.03,'bandpass',900,6,AUD.amb)}settle()},15000+Math.random()*20000)})();
   const rnd2=(a,b)=>a+Math.random()*(b-a);
   // an occasional glass clink across the room
   (function clink(){setTimeout(()=>{if(ac){const t=ac.currentTime,base=rnd2(2200,3000);for(const[m,v]of[[1,.025],[1.51,.014]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=base*m;
     g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+.5);o.connect(g).connect(AUD.amb);o.start(t);o.stop(t+.55)}}clink()},rnd2(9000,20000))})();
   // distant thunder now and then
-  (function thunder(){setTimeout(()=>{if(ac){const t=ac.currentTime,s=nsrc(t,5,AUD.brown),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=150;
+  if(false)(function thunder(){setTimeout(()=>{if(ac){const t=ac.currentTime,s=nsrc(t,5,AUD.brown),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=150;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.8);g.gain.exponentialRampToValueAtTime(.001,t+5);s.connect(f).connect(g).connect(AUD.amb)}thunder()},rnd2(60000,120000))})();
 }
 
@@ -136,6 +133,7 @@ const VOICE={crow:{f:330,type:'square',rasp:.35,vib:0,rate:.07},toad:{f:150,type
   raccoon:{f:215,type:'sawtooth',rasp:.05,vib:0,rate:.065},otter:{f:360,type:'triangle',rasp:0,vib:6,rate:.06},goat:{f:250,type:'sawtooth',rasp:.05,vib:11,rate:.11},cat:{f:330,type:'triangle',rasp:0,vib:5,rate:.075},bunny:{f:290,type:'triangle',rasp:0,vib:4,rate:.08}};
 const VOWELS=[[800,1200],[400,2000],[300,2300],[500,900],[350,700],[650,1700]];
 function speak(id,text){
+  return; // characters speak in their speech bubbles only
   if(!ac||!VOICE[id])return;const v=VOICE[id],n=clamp(Math.ceil(text.length/3.2),2,9);let t=T()+.02;
   const out=ac.createGain();out.gain.value=.5;out.connect(AUD.sfx);
   for(let k=0;k<n;k++){

@@ -5,21 +5,31 @@ const SHOP=[
   {id:'coat:navy',kind:'coat',name:'Navy greatcoat',price:120,val:'#1f2d4a'},
   {id:'coat:oxblood',kind:'coat',name:'Oxblood frock',price:150,val:'#5e1a1a'},
   {id:'coat:forest',kind:'coat',name:'Forest wool',price:150,val:'#23432f'},
+  {id:'coat:seafoam',kind:'coat',name:'Sea-foam linen',price:180,val:'#3d6e66'},
   {id:'coat:charcoal',kind:'coat',name:'Charcoal pea coat',price:200,val:'#2a2a2e'},
   {id:'coat:mustard',kind:'coat',name:'Mustard oilskin',price:220,val:'#b88a1c'},
+  {id:'coat:velvet',kind:'coat',name:'Crimson velvet',price:320,val:'#7a1020'},
   {id:'coat:royal',kind:'coat',name:'Captain’s purple',price:400,val:'#4a2363'},
   {id:'hat:default',kind:'hat',name:'Their own hat',price:0},
   {id:'hat:none',kind:'hat',name:'Bare head',price:0,val:'none'},
   {id:'hat:beanie',kind:'hat',name:'Wool beanie',price:120,val:'beanie'},
   {id:'hat:flatcap',kind:'hat',name:'Flat cap',price:150,val:'flatcap'},
+  {id:'hat:bowler',kind:'hat',name:'Bowler',price:180,val:'bowler'},
   {id:'hat:souwester',kind:'hat',name:'Sou’wester',price:200,val:'souwester'},
+  {id:'hat:captain',kind:'hat',name:'Captain’s cap',price:300,val:'captain'},
   {id:'hat:tricorn',kind:'hat',name:'Tricorn',price:350,val:'tricorn'},
+  {id:'hat:tophat',kind:'hat',name:'Top hat',price:500,val:'tophat'},
   {id:'back:classic',kind:'back',name:'Tavern red',price:0},
   {id:'back:navy',kind:'back',name:'Harbour blue',price:200,val:['#1c3554','#142844','#c9d6e6']},
+  {id:'back:emerald',kind:'back',name:'Emerald',price:250,val:['#14432f','#0c2e20','#d9c48a']},
+  {id:'back:bone',kind:'back',name:'Bone and ink',price:300,val:['#e8e0cc','#cfc4a8','#3a2a1a']},
+  {id:'back:skull',kind:'back',name:'Blood moon',price:380,val:['#3a0808','#200404','#e04040']},
   {id:'back:gold',kind:'back',name:'Black and gold',price:450,val:['#151313','#0c0b0b','#e0b23c']},
   {id:'gun:steel',kind:'gun',name:'Gunmetal',price:0},
   {id:'gun:black',kind:'gun',name:'Blackened',price:200,val:'#1c1c1f'},
+  {id:'gun:silver',kind:'gun',name:'Engraved silver',price:280,val:'#c8ccd2'},
   {id:'gun:brass',kind:'gun',name:'Brass',price:300,val:'#b98a3a'},
+  {id:'gun:ruby',kind:'gun',name:'Ruby lacquer',price:450,val:'#8a1020'},
   {id:'gun:gold',kind:'gun',name:'Gold-plated',price:700,val:'#e2b53c'}
 ];
 const KIND_NAME={coat:'Coats',hat:'Hats',back:'Card backs',gun:'Revolvers'};
@@ -28,19 +38,25 @@ const WALLET=(()=>{let w={coins:250,wins:0,games:0,name:'',owned:['coat:default'
   if(!w.owned.includes('hat:none'))w.owned.push('hat:none');return w})();
 function saveWallet(){try{localStorage.setItem('dt-wallet',JSON.stringify(WALLET))}catch(e){}renderCoins()}
 const shopItem=id=>SHOP.find(i=>i.id===id);
-function myCos(){const e=WALLET.equip;return{c:(shopItem(e.coat)||{}).val||'',h:(shopItem(e.hat)||{}).val||'',g:(shopItem(e.gun)||{}).val||''}}
-// a species dressed in someone's cosmetics
-function dressed(sp,cos){if(!cos)return sp;const o=Object.assign({},sp);
-  if(/^#[0-9a-f]{6}$/i.test(cos.c||''))o.coat=cos.c;if(HATS[cos.h])o.hat=cos.h;o.gun=/^#[0-9a-f]{6}$/i.test(cos.g||'')?cos.g:'';return o}
+// what others see: coat colour, hat, revolver finish and card back travel with you to every table
+function cosOf(eq){return{c:(shopItem(eq.coat)||{}).val||'',h:(shopItem(eq.hat)||{}).val||'',g:(shopItem(eq.gun)||{}).val||'',b:(eq.back||'back:classic').slice(5)}}
+function myCos(){return cosOf(WALLET.equip)}
+function dressed(sp,cos){if(!cos)return Object.assign({},sp,{back:'back:classic'});const o=Object.assign({},sp);
+  if(/^#[0-9a-f]{6}$/i.test(cos.c||'')&&!sp.model)o.coat=cos.c;if(HATS[cos.h])o.hat=cos.h;o.gun=/^#[0-9a-f]{6}$/i.test(cos.g||'')?cos.g:'';
+  o.back=shopItem('back:'+String(cos.b||''))?'back:'+cos.b:'back:classic';return o}
 const GUNMAT={};
 function gunFinish(gun,col){const m=col?(GUNMAT[col]||(GUNMAT[col]=M(col,{metalness:.95,roughness:.28,envMapIntensity:.6}))):MAT.steel;
   gun.traverse(o=>{if(o.isMesh&&(o.material===MAT.steel||o.userData.steel)){o.userData.steel=true;o.material=m}})}
-function cardBackColors(){return(shopItem(WALLET.equip.back)||{}).val||null}
+// 'back' is your own back; 'back:navy' etc. is a particular design
+function backColorsFor(key){const id=key==='back'?WALLET.equip.back:key;return(shopItem(id)||{}).val||null}
 
 /* ---------- stakes ---------- */
 const STAKES=[0,10,25,50,100,250];
-let stake=0;
-function renderCoins(){document.querySelectorAll('.coins').forEach(e=>e.textContent=WALLET.coins);renderStakes()}
+let stake=0,gameMode='classic';
+function renderModes(){const box=$('modes');if(!box)return;box.innerHTML='';
+  [['classic',"Liar's Deck"],['kraken',"Kraken's Deck"],['dice',"Liar's Dice \u00b7 soon"]].forEach(([id,name])=>{const b=document.createElement('button');b.className='chipbtn mode'+(id===gameMode?' on':'');b.textContent=name;b.disabled=id==='dice';
+    b.onclick=()=>{audio();sCard();gameMode=id;renderModes();if(NET.table&&NET.role==='host')netSet({gm:gameMode})};box.append(b)})}
+function renderCoins(){document.querySelectorAll('.coins').forEach(e=>e.textContent=WALLET.coins);renderStakes();renderModes()}
 function renderStakes(){
   const box=$('stakes');if(!box)return;box.innerHTML='';
   STAKES.forEach(v=>{const b=document.createElement('button');b.className='chipbtn'+(v===stake?' on':'');b.textContent=v?v:'Free';b.disabled=v>WALLET.coins;
@@ -52,23 +68,53 @@ function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.co
   return won?`+${pot+15} coins`:`+5 coins for playing${paid?` (stake of ${paid} lost)`:''}`}
 
 /* ---------- shop ---------- */
-let shopTab='coat';
-function openShop(){$('shop').hidden=false;renderShop()}
+// The shop opens beside your character. Click an item to try it on; buy it to keep it.
+let shopTab='coat',trying=null;
+function openShop(){$('shop').hidden=false;$('select').classList.add('shopping');trying=null;renderShop()}
+function closeShop(){$('shop').hidden=true;$('select').classList.remove('shopping');trying=null;applyLooks()}
+function previewArt(i){
+  const c=document.createElement('canvas');c.width=c.height=112;const x=c.getContext('2d');
+  x.fillStyle='#1b130e';x.fillRect(0,0,112,112);
+  if(i.kind==='back'){const t=cardTex(i.id==='back:classic'?'back:classic':i.id).image;x.drawImage(t,31,12,50,88);return c.toDataURL()}
+  if(i.kind==='coat'){const col=i.val||ROSTER[pick].coat;x.fillStyle='#e2d8c2';x.beginPath();x.moveTo(30,30);x.lineTo(82,30);x.lineTo(92,100);x.lineTo(20,100);x.fill();
+    x.fillStyle=col;x.beginPath();x.moveTo(26,32);x.lineTo(50,32);x.lineTo(56,62);x.lineTo(50,100);x.lineTo(18,100);x.closePath();x.fill();
+    x.beginPath();x.moveTo(86,32);x.lineTo(62,32);x.lineTo(56,62);x.lineTo(62,100);x.lineTo(94,100);x.closePath();x.fill();
+    x.fillStyle='#d9a441';for(let k=0;k<3;k++){x.beginPath();x.arc(60,70+k*10,2.5,0,7);x.fill()}return c.toDataURL()}
+  if(i.kind==='gun'){const col=i.val||'#5d6268';x.fillStyle=col;x.fillRect(20,44,62,10);x.fillRect(46,40,26,20);x.beginPath();x.arc(58,54,11,0,7);x.fill();
+    x.fillStyle='#4a2a16';x.beginPath();x.moveTo(70,56);x.lineTo(86,56);x.lineTo(94,88);x.lineTo(78,90);x.fill();x.strokeStyle=col;x.lineWidth=3;x.beginPath();x.arc(64,66,7,0,Math.PI);x.stroke();return c.toDataURL()}
+  // hats: a silhouette of each style
+  const h=i.val||ROSTER[pick].hat;x.fillStyle='#e6dcc6';x.beginPath();x.arc(56,78,24,0,7);x.fill();x.fillStyle='#141216';
+  const draw={tricorn:()=>{x.beginPath();x.moveTo(18,64);x.lineTo(56,40);x.lineTo(94,64);x.lineTo(56,58);x.fill();x.fillStyle='#d9a441';x.fillRect(36,58,40,4)},
+    beanie:()=>{x.fillStyle='#7a2a22';x.beginPath();x.arc(56,66,26,Math.PI,0);x.fill();x.fillRect(30,62,52,10);x.fillStyle='#efe6d4';x.beginPath();x.arc(56,38,7,0,7);x.fill()},
+    flatcap:()=>{x.fillStyle='#3d3d44';x.beginPath();x.ellipse(56,62,28,12,0,Math.PI,0);x.fill();x.fillRect(56,58,34,6)},
+    bowler:()=>{x.beginPath();x.arc(56,62,22,Math.PI,0);x.fill();x.fillRect(26,60,60,5)},
+    souwester:()=>{x.fillStyle='#d9a21e';x.beginPath();x.arc(56,64,22,Math.PI,0);x.fill();x.beginPath();x.ellipse(56,66,40,8,0,0,7);x.fill()},
+    captain:()=>{x.fillStyle='#1c2a44';x.beginPath();x.ellipse(56,54,28,12,0,0,7);x.fill();x.fillRect(34,54,44,12);x.fillStyle='#d9a441';x.fillRect(34,62,44,3);x.fillStyle='#141216';x.fillRect(40,66,32,5)},
+    tophat:()=>{x.fillRect(38,20,36,44);x.fillRect(26,60,60,6);x.fillStyle='#7a1020';x.fillRect(38,52,36,6)},
+    neckerchief:()=>{x.fillStyle='#b8322a';x.beginPath();x.moveTo(36,100);x.lineTo(76,100);x.lineTo(56,108);x.fill()},none:()=>{}};
+  (draw[h]||draw.none)();return c.toDataURL();
+}
 function renderShop(){
   $('shopTabs').innerHTML='';Object.keys(KIND_NAME).forEach(k=>{const b=document.createElement('button');b.className='tab'+(k===shopTab?' on':'');b.textContent=KIND_NAME[k];b.onclick=()=>{shopTab=k;renderShop()};$('shopTabs').append(b)});
   const grid=$('shopGrid');grid.innerHTML='';
   SHOP.filter(i=>i.kind===shopTab).forEach(i=>{
-    const owned=WALLET.owned.includes(i.id),eq=WALLET.equip[i.kind]===i.id;
-    const card=document.createElement('div');card.className='item'+(eq?' eq':'');
-    const sw=document.createElement('div');sw.className='sw';
-    const v=i.val;if(i.kind==='coat')sw.style.background=v||ROSTER[pick].coat;else if(i.kind==='gun')sw.style.background=v||'#5d6268';
-    else if(i.kind==='back'){const c=v||['#6a1712','#531009','#d9a441'];sw.style.background=`repeating-linear-gradient(45deg,${c[0]} 0 6px,${c[1]} 6px 12px)`;sw.style.borderColor=c[2]}
-    else{sw.textContent=i.val==='none'?'—':i.val?i.name.split(' ').pop():ROSTER[pick].hat==='none'?'—':'own';sw.className='sw txt'}
+    const owned=WALLET.owned.includes(i.id),eq=WALLET.equip[i.kind]===i.id,tr=trying&&trying.id===i.id;
+    const card=document.createElement('div');card.className='item'+(eq?' eq':'')+(tr?' try':'');card.tabIndex=0;
+    const img=document.createElement('img');img.alt='';img.src=previewArt(i);img.className='prev';
     const nm=document.createElement('b');nm.textContent=i.name;
     const btn=document.createElement('button');btn.className='btn '+(eq?'ghost2':'play')+' small';
     btn.textContent=eq?'Equipped':owned?'Equip':`Buy · ${i.price}`;btn.disabled=eq||!owned&&WALLET.coins<i.price;
-    btn.onclick=()=>{audio();if(!owned){WALLET.coins-=i.price;WALLET.owned.push(i.id);sSting()}else sCard();WALLET.equip[i.kind]=i.id;saveWallet();applyLooks();renderShop()};
-    card.append(sw,nm,btn);grid.append(card)});
+    btn.onclick=e=>{e.stopPropagation();audio();if(!owned){WALLET.coins-=i.price;WALLET.owned.push(i.id);sSting()}else sCard();WALLET.equip[i.kind]=i.id;trying=null;saveWallet();applyLooks();renderShop()};
+    card.onclick=()=>{audio();sBlip();trying=i;tryOn(i);renderShop()};
+    card.append(img,nm,btn);grid.append(card)});
+  const sp=ROSTER[pick];$('shopNote').textContent=sp.model&&shopTab==='coat'?`${sp.name}’s outfit is part of her model, so coats don’t change it.`:trying?`Trying on: ${trying.name}`:'Click an item to try it on.';
+}
+function tryOn(i){
+  const eq=Object.assign({},WALLET.equip,{[i.kind]:i.id});const cos=cosOf(eq);
+  if(preview){scene.remove(preview.root);preview=buildChar(dressed(ROSTER[pick],cos));placeChar(preview,SEAT[0]);preview.a.talk=.5;
+    preview.gun=GUN[0];gunFinish(GUN[0],cos.g);
+    if(i.kind==='back'||i.kind==='gun'){const fan=preview.fan;while(fan.children.length)fan.remove(fan.children[0]);
+      for(let k=0;k<5;k++){const m=cardMesh('back',false,'back:'+cos.b);m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.92);const o=k-2,th=o*.2;m.position.set(Math.sin(th)*.05,Math.cos(th)*.05-.025,k*.002);m.rotation.z=-th;fan.add(m)}}}
 }
 function applyLooks(){
   if(preview){scene.remove(preview.root);preview=buildChar(dressed(ROSTER[pick],myCos()));placeChar(preview,SEAT[0]);preview.gun=null}
