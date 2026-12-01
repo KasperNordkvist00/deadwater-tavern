@@ -96,7 +96,7 @@ $('lobbyLeave').onclick=async()=>{await netLeave();keepAwake(false);panel('pickC
 function hostStart(){
   const ps=netPeerList(),others=ps.filter(p=>!(p.isMe&&p.sameTab)&&p.presence.role!=='host').slice(0,3),bots=$('lobbyBots').checked;
   const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,pid:PID,cos:myCos()}];
-  const cleanCos=c=>c&&typeof c==='object'?{c:String(c.c||'').slice(0,7),h:String(c.h||'').slice(0,12),g:String(c.g||'').slice(0,7),b:String(c.b||'').slice(0,12)}:null;
+  const cleanCos=c=>c&&typeof c==='object'?{c:String(c.c||'').slice(0,7),h:String(c.h||'').slice(0,12),g:String(c.g||'').slice(0,14),b:String(c.b||'').slice(0,12)}:null;
   others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||''),cos:cleanCos(p.presence.cos)}));
   if(bots||seats.length<2){const used=new Set(seats.map(s=>s.sp)),pool=ROSTER.filter(r=>!used.has(r.id)).sort(()=>Math.random()-.5);
     while(seats.length<4){const r=pool.shift()||ROSTER[rnd(6)];seats.push({kind:'ai',name:r.name,sp:r.id})}}
@@ -602,6 +602,7 @@ function frame(now){
 /* ---------- boot ---------- */
 const fontsReady=document.fonts?Promise.race([document.fonts.load("66px 'Pirata One'"),sleep(2500)]):Promise.resolve();
 // 3D-model characters load before the menu; one that fails to load is left out of the cast
+preloadModels();
 const rigsReady=Promise.all(Object.keys(RIG_SPECS).map(id=>Promise.race([rigLoad(id),sleep(25000).then(()=>{throw new Error('timeout')})]).catch(e=>{console.warn('model',id,e);RIG.failed[id]=1;const i=ROSTER.findIndex(r=>r.id===id);if(i>=0)ROSTER.splice(i,1)})));
 Promise.all([fontsReady,rigsReady]).then(()=>refreshCardTextures()).catch(()=>{}).then(()=>{
   renderCoins();showPick(0);panel('pickCard');setTimeout(()=>npcBuild([ROSTER[pick].id]),400);$('loading').hidden=true;$('select').hidden=false;requestAnimationFrame(frame);

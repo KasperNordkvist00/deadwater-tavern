@@ -19,6 +19,11 @@ const SHOP=[
   {id:'hat:captain',kind:'hat',name:'Captain’s cap',price:300,val:'captain'},
   {id:'hat:tricorn',kind:'hat',name:'Tricorn',price:350,val:'tricorn'},
   {id:'hat:tophat',kind:'hat',name:'Top hat',price:500,val:'tophat'},
+  {id:'hat:silktop',kind:'hat',name:'Silk topper',price:420,val:'silktop'},
+  {id:'hat:kasa',kind:'hat',name:'Iron kasa',price:450,val:'kasa'},
+  {id:'hat:plumed',kind:'hat',name:'Plumed cavalier',price:550,val:'plumed'},
+  {id:'hat:witchhat',kind:'hat',name:'Curly witch hat',price:600,val:'witchhat'},
+  {id:'hat:alchemist',kind:'hat',name:'Alchemist’s topper',price:650,val:'alchemist'},
   {id:'back:classic',kind:'back',name:'Tavern red',price:0},
   {id:'back:navy',kind:'back',name:'Harbour blue',price:200,val:['#1c3554','#142844','#c9d6e6']},
   {id:'back:emerald',kind:'back',name:'Emerald',price:250,val:['#14432f','#0c2e20','#d9c48a']},
@@ -30,7 +35,11 @@ const SHOP=[
   {id:'gun:silver',kind:'gun',name:'Engraved silver',price:280,val:'#c8ccd2'},
   {id:'gun:brass',kind:'gun',name:'Brass',price:300,val:'#b98a3a'},
   {id:'gun:ruby',kind:'gun',name:'Ruby lacquer',price:450,val:'#8a1020'},
-  {id:'gun:gold',kind:'gun',name:'Gold-plated',price:700,val:'#e2b53c'}
+  {id:'gun:gold',kind:'gun',name:'Gold-plated',price:700,val:'#e2b53c'},
+  {id:'gun:snub',kind:'gun',name:'.38 snub-nose',price:500,val:'m:snub'},
+  {id:'gun:peacemaker',kind:'gun',name:'Peacemaker',price:650,val:'m:peacemaker'},
+  {id:'gun:navy',kind:'gun',name:'Engraved Navy',price:800,val:'m:navy'},
+  {id:'gun:ornate',kind:'gun',name:'Black and gold',price:900,val:'m:ornate'}
 ];
 const KIND_NAME={coat:'Coats',hat:'Hats',back:'Card backs',gun:'Revolvers'};
 const WALLET=(()=>{let w={coins:250,wins:0,games:0,name:'',owned:['coat:default','hat:default','hat:none','back:classic','gun:steel'],equip:{coat:'coat:default',hat:'hat:default',back:'back:classic',gun:'gun:steel'}};
@@ -42,10 +51,10 @@ const shopItem=id=>SHOP.find(i=>i.id===id);
 function cosOf(eq){return{c:(shopItem(eq.coat)||{}).val||'',h:(shopItem(eq.hat)||{}).val||'',g:(shopItem(eq.gun)||{}).val||'',b:(eq.back||'back:classic').slice(5)}}
 function myCos(){return cosOf(WALLET.equip)}
 function dressed(sp,cos){if(!cos)return Object.assign({},sp,{back:'back:classic'});const o=Object.assign({},sp);
-  if(/^#[0-9a-f]{6}$/i.test(cos.c||'')&&!sp.model)o.coat=cos.c;if(HATS[cos.h])o.hat=cos.h;o.gun=/^#[0-9a-f]{6}$/i.test(cos.g||'')?cos.g:'';
+  if(/^#[0-9a-f]{6}$/i.test(cos.c||'')&&!sp.model)o.coat=cos.c;if(HATS[cos.h]&&!sp.ownHat)o.hat=cos.h;o.gun=/^#[0-9a-f]{6}$/i.test(cos.g||'')||isGunModel(cos.g)?cos.g:'';
   o.back=shopItem('back:'+String(cos.b||''))?'back:'+cos.b:'back:classic';return o}
 const GUNMAT={};
-function gunFinish(gun,col){const m=col?(GUNMAT[col]||(GUNMAT[col]=M(col,{metalness:.95,roughness:.28,envMapIntensity:.6}))):MAT.steel;
+function gunFinish(gun,val){gunLook(gun,val);const col=/^#[0-9a-f]{6}$/i.test(val||'')?val:'';const m=col?(GUNMAT[col]||(GUNMAT[col]=M(col,{metalness:.95,roughness:.28,envMapIntensity:.6}))):MAT.steel;
   gun.traverse(o=>{if(o.isMesh&&(o.material===MAT.steel||o.userData.steel)){o.userData.steel=true;o.material=m}})}
 // 'back' is your own back; 'back:navy' etc. is a particular design
 function backColorsFor(key){const id=key==='back'?WALLET.equip.back:key;return(shopItem(id)||{}).val||null}
@@ -80,6 +89,9 @@ function previewArt(i){
     x.fillStyle=col;x.beginPath();x.moveTo(26,32);x.lineTo(50,32);x.lineTo(56,62);x.lineTo(50,100);x.lineTo(18,100);x.closePath();x.fill();
     x.beginPath();x.moveTo(86,32);x.lineTo(62,32);x.lineTo(56,62);x.lineTo(62,100);x.lineTo(94,100);x.closePath();x.fill();
     x.fillStyle='#d9a441';for(let k=0;k<3;k++){x.beginPath();x.arc(60,70+k*10,2.5,0,7);x.fill()}return c.toDataURL()}
+  if(i.kind==='gun'&&isGunModel(i.val)){const id=i.val.slice(2),C={snub:['#1c1c1f','#7a2e1a'],peacemaker:['#3a3d42','#7a4a22'],navy:['#a8acb2','#2a1c14'],ornate:['#1a1716','#d4a73a']}[id];
+    x.fillStyle=C[0];const L=id==='snub'?44:id==='navy'?70:62;x.fillRect(84-L,44,L-14,9);x.beginPath();x.arc(66,52,12,0,7);x.fill();x.fillRect(60,40,24,22);
+    x.fillStyle=C[1];x.beginPath();x.moveTo(74,58);x.lineTo(90,58);x.lineTo(98,92);x.lineTo(80,94);x.fill();x.strokeStyle=C[0];x.lineWidth=3;x.beginPath();x.arc(68,68,7,0,Math.PI);x.stroke();return c.toDataURL()}
   if(i.kind==='gun'){const col=i.val||'#5d6268';x.fillStyle=col;x.fillRect(20,44,62,10);x.fillRect(46,40,26,20);x.beginPath();x.arc(58,54,11,0,7);x.fill();
     x.fillStyle='#4a2a16';x.beginPath();x.moveTo(70,56);x.lineTo(86,56);x.lineTo(94,88);x.lineTo(78,90);x.fill();x.strokeStyle=col;x.lineWidth=3;x.beginPath();x.arc(64,66,7,0,Math.PI);x.stroke();return c.toDataURL()}
   // hats: a silhouette of each style
@@ -91,6 +103,11 @@ function previewArt(i){
     souwester:()=>{x.fillStyle='#d9a21e';x.beginPath();x.arc(56,64,22,Math.PI,0);x.fill();x.beginPath();x.ellipse(56,66,40,8,0,0,7);x.fill()},
     captain:()=>{x.fillStyle='#1c2a44';x.beginPath();x.ellipse(56,54,28,12,0,0,7);x.fill();x.fillRect(34,54,44,12);x.fillStyle='#d9a441';x.fillRect(34,62,44,3);x.fillStyle='#141216';x.fillRect(40,66,32,5)},
     tophat:()=>{x.fillRect(38,20,36,44);x.fillRect(26,60,60,6);x.fillStyle='#7a1020';x.fillRect(38,52,36,6)},
+    silktop:()=>{x.fillRect(40,28,32,34);x.beginPath();x.ellipse(56,62,30,6,0,0,7);x.fill();x.fillStyle='#e8e4dc';x.fillRect(40,52,32,7)},
+    kasa:()=>{x.fillStyle='#2a2a2e';x.beginPath();x.moveTo(56,30);x.lineTo(102,66);x.lineTo(10,66);x.fill();x.strokeStyle='#555';x.lineWidth=2;for(let k=-3;k<=3;k++){x.beginPath();x.moveTo(56,30);x.lineTo(56+k*14,66);x.stroke()}},
+    plumed:()=>{x.fillStyle='#231d3a';x.beginPath();x.ellipse(56,62,40,9,-.15,0,7);x.fill();x.fillRect(38,44,36,18);x.strokeStyle='#e6dcc6';x.lineWidth=4;x.beginPath();x.moveTo(70,46);x.quadraticCurveTo(84,24,98,14);x.stroke()},
+    witchhat:()=>{x.fillStyle='#3a4034';x.beginPath();x.ellipse(56,64,44,8,0,0,7);x.fill();x.beginPath();x.moveTo(40,62);x.lineTo(72,62);x.lineTo(62,22);x.quadraticCurveTo(86,26,80,40);x.quadraticCurveTo(70,30,60,40);x.fill();x.fillStyle='#2b4f8a';x.fillRect(42,54,28,6)},
+    alchemist:()=>{x.fillStyle='#4a3428';x.fillRect(36,26,40,36);x.beginPath();x.ellipse(56,62,34,7,0,0,7);x.fill();x.fillStyle='#3f7a5a';x.fillRect(30,50,6,12);x.fillStyle='#3a5f9a';x.fillRect(76,50,6,12);x.fillStyle='#e6dcc6';x.fillRect(64,16,8,14)},
     neckerchief:()=>{x.fillStyle='#b8322a';x.beginPath();x.moveTo(36,100);x.lineTo(76,100);x.lineTo(56,108);x.fill()},none:()=>{}};
   (draw[h]||draw.none)();return c.toDataURL();
 }
@@ -107,7 +124,7 @@ function renderShop(){
     btn.onclick=e=>{e.stopPropagation();audio();if(!owned){WALLET.coins-=i.price;WALLET.owned.push(i.id);sSting()}else sCard();WALLET.equip[i.kind]=i.id;trying=null;saveWallet();applyLooks();renderShop()};
     card.onclick=()=>{audio();sBlip();trying=i;tryOn(i);renderShop()};
     card.append(img,nm,btn);grid.append(card)});
-  const sp=ROSTER[pick];$('shopNote').textContent=sp.model&&shopTab==='coat'?`${sp.name}’s outfit is part of her model, so coats don’t change it.`:trying?`Trying on: ${trying.name}`:'Click an item to try it on.';
+  const sp=ROSTER[pick];$('shopNote').textContent=sp.model&&shopTab==='coat'?`${sp.name}’s outfit is part of the model, so coats don’t change it.`:sp.ownHat&&shopTab==='hat'?`${sp.name} never takes off that hat. Other sailors can wear these.`:trying?`Trying on: ${trying.name}`:'Click an item to try it on.';
 }
 function tryOn(i){
   const eq=Object.assign({},WALLET.equip,{[i.kind]:i.id});const cos=cosOf(eq);

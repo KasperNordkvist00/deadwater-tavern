@@ -17,7 +17,13 @@ const ROSTER=[
   {id:'bunny',model:1,shirt:'#a3141c',name:'Ruby',kind:'Rabbit',female:true,fur:'#efd3bd',coat:'#a3141c',accent:'#d9a441',hat:'none',
    trait:{sus:.1,bluff:.45},tell:'look',blurb:'Glamorous, patient, never shows her hand.'},
   {id:'goat',shirt:'#d4c6a6',name:'Bram',kind:'Goat',fur:'#d9cdb4',coat:'#4b2c5e',accent:'#d9a441',hat:'none',
-   trait:{sus:.15,bluff:.2},tell:'shake',blurb:'Stubborn. Will call you out of spite.'}
+   trait:{sus:.15,bluff:.2},tell:'shake',blurb:'Stubborn. Will call you out of spite.'},
+  {id:'witch',model:1,ownHat:1,shirt:'#9e1b1b',name:'Scarlet',kind:'Witch',female:true,fur:'#f0cdb6',coat:'#9e1b1b',accent:'#d9a441',hat:'none',
+   trait:{sus:.12,bluff:.4},tell:'look',blurb:'Reads palms, reads faces, reads you.'},
+  {id:'chick',model:1,shirt:'#2c3e5c',name:'Cluck',kind:'Chicken',fur:'#e6d9a8',coat:'#2c3e5c',accent:'#c9973a',hat:'none',
+   trait:{sus:.2,bluff:.3},tell:'shake',blurb:'Armoured, twitchy and loaded with grenades.'},
+  {id:'robot',model:1,shirt:'#d9772b',name:'Rusty',kind:'Robot',fur:'#d9772b',coat:'#d9772b',accent:'#2a2a2a',hat:'none',
+   trait:{sus:.06,bluff:.1},tell:'blink',blurb:'Salvage bot. Counts every card, still loses.'}
 ];
 // per species: skin finish, palm/pad colour, belly/muzzle colour
 const LOOK={
@@ -28,8 +34,19 @@ const LOOK={
   otter:{rough:.75,env:.18,pad:'#3a2416',light:'#d1ab84',nail:'#2a1a10'},
   goat:{rough:.85,env:.12,pad:'#8a7b6a',light:'#b9a28f',nail:'#6b5a44'},
   cat:{rough:.82,env:.14,pad:'#c98a8e',light:'#ece6dc',nail:'#e8d8d2'},
-  bunny:{rough:.75,env:.15,pad:'#e8b0a6',light:'#f6e6d8',nail:'#a3141c'}
+  bunny:{rough:.75,env:.15,pad:'#e8b0a6',light:'#f6e6d8',nail:'#a3141c'},
+  witch:{rough:.6,env:.2,pad:'#e8b8a4',light:'#f6dccb',nail:'#7a1016'},
+  chick:{rough:.7,env:.15,pad:'#d8c690',light:'#f2e8c4',nail:'#c9a43a'},
+  robot:{rough:.45,env:.5,pad:'#3a3a3a',light:'#e89a52',nail:'#2a2a2a'}
 };
+// where hats sit on each sculpted head (head space): y = height of the band, z = forward shift,
+// s = head size against the 0.16 m head the hats are made for, rx = tilt (+ tips the front down)
+const HAT_FIT={
+  crow:{y:.28,z:0,s:1,rx:0},toad:{y:.315,z:-.035,s:1.12,rx:-.12},walrus:{y:.305,z:0,s:1.08,rx:0},raccoon:{y:.29,z:-.01,s:1,rx:0},
+  otter:{y:.27,z:-.015,s:.98,rx:-.05},cat:{y:.31,z:-.01,s:.98,rx:0},goat:{y:.31,z:-.01,s:.95,rx:0}
+};
+// a hat placed in "hat space" on a head: the group that HATS draw into
+function hatGroup(head,fit){const g=new THREE.Group();g.position.set(0,fit.y,fit.z||0);g.rotation.x=fit.rx||0;g.scale.setScalar(fit.s||1);head.add(g);return g}
 
 /* ---------- materials ---------- */
 const EYE_WHITE=M('#f3eee4',{roughness:.12,envMapIntensity:.9});
@@ -211,7 +228,7 @@ const HATS={
     const f=(x,yy,z)=>{yy-=y;const r=Math.hypot(x,z),th=Math.atan2(z,x)-Math.PI/2,lift=.085*(.5-.5*Math.cos(3*th))*sstep(.08,.27,r);
       let d=Math.max(Math.abs(yy-.0-lift)-.009,r-(.25+.035*Math.cos(3*th)));d=SD.smin(d,SD.ell(x,yy,z,0,.04,0,.155,.075,.155),.03);return d};
     const fc=(x,yy,z)=>{const r=Math.hypot(x,z),th=Math.atan2(z,x)-Math.PI/2;return r>.23+.035*Math.cos(3*th)-.02&&yy-y>.0?A:K};
-    h.add(part('hat-tricorn-'+sp.id,()=>sculpt(f,fc,[-.3,y-.03,-.3,.3,y+.14,.3],.007),CLOTH));
+    h.add(part('hat-tricorn-'+sp.accent+y,()=>sculpt(f,fc,[-.3,y-.03,-.3,.3,y+.14,.3],.007),CLOTH));
   },
   neckerchief(h,y,sp,body){const m=M('#ffffff',{map:clothTex('#b8322a'),roughness:.8});const n=torus(.13,.042,m,0,.6,0);n.rotation.x=Math.PI/2;body.add(n);const k=cone(.075,.13,m,0,.52,.15,6);k.rotation.x=Math.PI;body.add(k)},
   beanie(h,y){const m=M('#ffffff',{map:clothTex('#7a2a22'),roughness:.95});h.add(cyl(.18,.2,.14,m,0,y,0,32));const r=torus(.199,.032,m,0,y-.06,0);r.rotation.x=Math.PI/2;h.add(r);h.add(sph(.048,M('#efe6d4',{roughness:1}),0,y+.1,0))},
@@ -341,8 +358,9 @@ function buildChar(sp){
     body.add(taperTube([new THREE.Vector3(.1,.05,-.2),new THREE.Vector3(.3,0,-.28),new THREE.Vector3(.42,-.12,-.18),new THREE.Vector3(.45,-.3,0)],.07,.55,tm,32))}
   if(sp.id==='otter')body.add(taperTube([new THREE.Vector3(.08,.0,-.2),new THREE.Vector3(.28,-.06,-.25),new THREE.Vector3(.38,-.2,-.1),new THREE.Vector3(.4,-.38,.08)],.065,.8,plainSkin(sp),28));
   const head=new THREE.Group();head.position.set(0,.63,.035);head.rotation.order='YXZ';body.add(head);c.head=head;head.add(c.jaw);
-  const hatY=HEADS[sp.id](head,c,sp);
-  HATS[sp.hat](head,hatY,sp,body);
+  HEADS[sp.id](head,c,sp);
+  if(sp.hat==='neckerchief')HATS.neckerchief(head,0,sp,body);
+  else if(HATS[sp.hat])HATS[sp.hat](hatGroup(head,HAT_FIT[sp.id]),0,sp,body);
   if(sp.female){const ch=torus(.072,.009,M(sp.id==='toad'?'#efe8dc':'#141012',{roughness:sp.id==='toad'?.25:.6,envMapIntensity:.6}),0,.6,.025);ch.rotation.x=Math.PI/2-.15;body.add(ch);
     body.add(sph(.014,M('#e0b23c',{metalness:.9,roughness:.25}),0,.585,.1,12))}
   // the fan of cards sits in the left paw; its pivot follows the hand every frame
