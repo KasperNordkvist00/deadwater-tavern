@@ -1,4 +1,4 @@
-// Deadwater Tavern leaderboard: richest sailors first.
+// Deadwater Tavern leaderboard: most wins first, then the best win rate.
 // GET  /api/leaderboard                          -> { top: [{pid,name,coins,wins,games}] }
 // POST /api/leaderboard {pid,name,coins,wins,games} -> stores this player's latest standing
 import { getStore } from '@netlify/blobs';
@@ -12,7 +12,9 @@ export default async (req) => {
   const s = getStore({ name: 'deadwater-leaderboard', consistency: 'strong' });
   const board = (await s.get('board', { type: 'json' })) || {};
   if (req.method === 'GET') {
-    const top = Object.entries(board).map(([pid, e]) => ({ pid, ...e })).sort((a, b) => b.coins - a.coins || b.wins - a.wins).slice(0, 20);
+    // ranked by wins, then by win rate: coins are spent in the shop, so they do not count
+    const rate = e => e.games ? e.wins / e.games : 0;
+    const top = Object.entries(board).map(([pid, e]) => ({ pid, ...e })).sort((a, b) => b.wins - a.wins || rate(b) - rate(a) || a.games - b.games).slice(0, 20);
     return json({ top });
   }
   if (req.method !== 'POST') return json({ error: 'GET or POST only' }, 405);

@@ -158,3 +158,6 @@ function charSound(c,type){
   if(type==='tilt')speak('crow','k');
   
 }
+// dice rattling inside a leather cup, then the cup slapping down
+const sDice=(ms)=>{if(!ac)return;const t=T(),n=Math.round((ms||700)/45);for(let i=0;i<n;i++)burst(t+i*.045+Math.random()*.02,.03,.16,'bandpass',1500+Math.random()*1400,2);burst(t+n*.045,.09,.4,'lowpass',500)};
+const sDie=()=>{if(!ac)return;const t=T();burst(t,.025,.14,'bandpass',2400+Math.random()*900,2.5)};

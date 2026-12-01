@@ -102,7 +102,7 @@ function backToSelect(){
   engStop();if(NET.table&&NET.role==='host')netSet({st:null});
   Q=[];mode='select';$('ov').hidden=true;$('hud').hidden=true;$('select').hidden=false;$('hud').classList.remove('spect');
   for(let i=0;i<4;i++){if(C[i]){scene.remove(C[i].root);C[i]=null}GUN[i].visible=true}
-  clearPile();tableCard.visible=false;deck.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
+  clearPile();diceClear();tableCard.visible=false;deck.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
   stopBeats();hideTrigger();setTension(false);grade.uniforms.fade.value=0;S={pile:[]};P=[null,null,null,null];musicDuck(false);
   panel(NET.table?'lobby':'pickCard');showPick(pick);renderLobby();
 }
@@ -135,7 +135,7 @@ function myHand(hv){
 }
 
 /* ---------- table helpers ---------- */
-function updFan(l){const c=C[l];if(!c||!c.fan)return;const n=P[l]&&P[l].alive?P[l].count:0;
+function updFan(l){const c=C[l];if(!c||!c.fan)return;const n=P[l]&&P[l].alive&&S.mode!=='dice'?P[l].count:0;
   const bk=cast[l]&&cast[l].back||'back:classic';if(c.fanBack!==bk){while(c.fan.children.length)c.fan.remove(c.fan.children[0]);c.fanBack=bk}
   while(c.fan.children.length<5){const m=cardMesh('back',false,bk);m.children[0].visible=false;m.rotation.y=Math.PI;m.scale.setScalar(.92);c.fan.add(m)}
   c.fan.children.forEach((m,k)=>{m.visible=k<n;const o=k-(n-1)/2,th=o*.2;m.position.set(Math.sin(th)*.05,Math.cos(th)*.05-.045+.02,k*.002);m.rotation.z=-th})}
@@ -177,7 +177,7 @@ const HANDLERS={
       if(P[l]&&(l>0||!seated)){C[l]=buildChar(cast[l]);placeChar(C[l],SEAT[l]);C[l].gun=GUN[l]}}
     if(paws)fp.remove(paws.L,paws.R);paws=null;if(seated){paws=buildPaws(cast[0]);fp.add(paws.L,paws.R)}
     for(let i=0;i<4;i++){GUN[i].position.copy(GUN_HOME[i].p);GUN[i].quaternion.copy(GUN_HOME[i].q);gunFinish(GUN[i],cast[i]?cast[i].gun:'')}
-    clearPile();hand.forEach(m=>handG.remove(m));hand=[];stopBeats();hideTrigger();setTension(false);deck.visible=false;
+    clearPile();diceClear();hand.forEach(m=>handG.remove(m));hand=[];stopBeats();hideTrigger();setTension(false);deck.visible=false;
     const stk=ENG.on?ENG.stake:(CL.stake|0);const paid=seated?payStake(stk):0;
     S={pile:[],last:null,phase:'',table:null,round:0,focus:null,danger:0,youGun:null,turn:null,turnEnd:0,paid,pot:stk*N};
     CAM.rollT=0;grade.uniforms.fade.value=0;handG.visible=true;tableCard.visible=false;
@@ -188,6 +188,7 @@ const HANDLERS={
     try{R.compile(scene,cam)}catch(e){}
   },
   async deal(ev){
+    if(ev.md==='dice')return diceDeal(ev);
     S.round=ev.r|0;S.mode=MODES[ev.md]?ev.md:'classic';S.table=RANKS.includes(ev.tb)?ev.tb:'king';S.last=null;S.turn=null;S.phase='';clearPile();
     live().forEach(l=>{P[l].count=0;P[l].bubble='';updFan(l)});
     setTableCard(S.table);
@@ -205,15 +206,16 @@ const HANDLERS={
       if(me0(l)){const hm=hand[mine++],s=handSlot(hand.indexOf(hm),hand.length);dest=cam.localToWorld(s.clone());q=cam.quaternion.clone();
         lands.push(flyTo(card,dest,q,fast?80:430,.16).then(()=>{scene.remove(card);if(hm)hm.visible=true}))}
       else if(C[l]){dest=new THREE.Vector3();C[l].fan.getWorldPosition(dest);q=C[l].root.quaternion.clone();
-        lands.push(flyTo(card,dest,q,fast?80:400,.14).then(()=>{scene.remove(card);P[l].count++;updFan(l)}))}
-      else{scene.remove(card);P[l].count++}
+        lands.push(flyTo(card,dest,q,fast?80:400,.14).then(()=>{scene.remove(card);if(P[l]){P[l].count++;updFan(l)}}))}
+      else{scene.remove(card);if(P[l])P[l].count++}
       sCard();dealt++;setDeck(order.length*5-dealt);await sleep(fast?10:DEAL_GAP);
     }
-    await Promise.all(lands);deck.visible=false;
+    await Promise.all(lands);deck.visible=false;if(mode==='select')return;
     live().forEach(l=>{if(!me0(l)){P[l].count=P[l].alive?5:0;updFan(l)}});
     hand.forEach(m=>m.visible=true);refresh();
   },
   turn(ev){
+    if(S.mode==='dice')return diceTurn(ev);
     const l=li(ev.s);S.turn=l;S.focus=l;S.mustCall=!!ev.m;S.turnEnd=ev.dl?performance.now()+ev.dl*1000:0;
     if(me0(l)){S.phase='you';sTurn();say(S.mustCall?'Everyone else is out of cards. You must call <em>Liar</em>.':S.last&&S.last.by!==0?`${esc(P[S.last.by].name)} claims ${S.last.n} <em>${NAME[S.table]}</em>. Throw cards, or call Liar?`:`Your lead. Pick 1–3 cards to throw as <em>${NAME[S.table]}</em>.`)}
     else{S.phase='';say(`${esc(P[l].name)} is thinking…`)}
@@ -399,12 +401,23 @@ canvas.addEventListener('pointermove',e=>{
 });
 canvas.addEventListener('pointerup',e=>{if(down&&!down.moved&&e.button!==2){if(!FINE&&e.clientY>innerHeight*.78&&S.phase!=='you')peekT=performance.now()+3000;else toggle(pickCard(e))}down=null});
 document.addEventListener('mouseleave',()=>{CAM.px=0;CAM.py=0});
-function doPlay(){if(S.phase!=='you'||S.mustCall)return;const idxs=hand.map((m,k)=>m.userData.sel?k:-1).filter(k=>k>=0);if(!idxs.length)return;S.phase='';refresh();sendIntent({type:'play',idxs})}
+function doPlay(){if(S.mode==='dice'){doBid();return}if(S.phase!=='you'||S.mustCall)return;const idxs=hand.map((m,k)=>m.userData.sel?k:-1).filter(k=>k>=0);if(!idxs.length)return;S.phase='';refresh();sendIntent({type:'play',idxs})}
 function doLiar(){if(S.phase!=='you'||!S.last||S.last.by===0)return;S.phase='';refresh();sendIntent({type:'call'})}
 $('playBtn').onclick=()=>{audio();doPlay()};
 $('liarBtn').onclick=()=>{audio();doLiar()};
 $('newGame').onclick=()=>{audio();if(!ENG.on)return;if(ENG.online)hostStart();else startSolo()};
-$('menuBtn').onclick=()=>{audio();overlay('<h2>Leave the table?</h2><p>The current game ends for you.</p>',[['Stay','play',()=>{$('ov').hidden=true}],['Leave','ghost2',async()=>{if(NET.table&&NET.role!=='host')await netLeave();backToSelect()}]])};
+// Home: from anywhere, back to the main screen (asks first if a game is running)
+async function goHome(){audio();if(!$('shop').hidden)closeShop();for(const k of['board','profile','help','snd'])$(k).hidden=true;
+  const leave=async()=>{$('ov').hidden=true;if(NET.table)await netLeave();if(mode!=='select')backToSelect();panel('pickCard')};
+  if(mode!=='select'){overlay('<h2>Back to the main screen?</h2><p>You leave this table and the current game ends for you.</p>',[['Stay','play',()=>{$('ov').hidden=true}],['Leave','ghost2',leave]]);return}
+  await leave()}
+$('menuBtn').onclick=goHome;$('homeFab').onclick=goHome;
+setInterval(()=>{const open=['shop','board','profile','help','snd','ov'].some(k=>!$(k).hidden);$('homeFab').hidden=$('loading').hidden===false||mode!=='select'||(!open&&!$('pickCard').hidden)},250);
+$('profileBtn').onclick=()=>{audio();$('pfMsg').textContent='';$('pfLoad').value='';openProfile()};
+$('pfClose').onclick=()=>{$('profile').hidden=true};
+$('pfSave').onclick=()=>{audio();const n=cleanText($('pfName').value,16);if(n.length>=2){WALLET.name=n;saveWallet()}$('pfMsg').textContent='Saving…';cloudSave(false)};
+$('pfLoadBtn').onclick=()=>{audio();cloudLoad()};
+$('pfLoad').addEventListener('keydown',e=>{if(e.key==='Enter')cloudLoad()});
 $('mute').onclick=()=>{audio();$('snd').hidden=!$('snd').hidden};
 for(const k of['music','sfx','amb']){const el=$('v-'+k);el.value=Math.round(AUD.levels[k]*100);el.oninput=()=>{audio();setLevel(k,el.value/100)}}
 $('v-mute').checked=AUD.muted;$('v-mute').onchange=()=>{audio();setMuted($('v-mute').checked)};
@@ -428,6 +441,7 @@ addEventListener('keydown',e=>{
   if(k===' '&&trig.on){e.preventDefault();if(!trig.t0&&!e.repeat)trig.t0=performance.now();return}
   if(mode==='select'){if(!$('pickCard').hidden&&!$('select').hidden){if(k==='arrowleft'||k==='a')showPick(pick-1);if(k==='arrowright'||k==='d')showPick(pick+1);if(k==='enter'){e.preventDefault();audio();startSolo()}}return}
   if(k==='c'){peekKey=true;return}
+  if(S.mode==='dice'&&diceKey(k)){e.preventDefault();return}
   if(k>='1'&&k<='5'){toggle(hand[+k-1]);return}
   if(k===' '||k==='enter'){e.preventDefault();doPlay()}
   if(k==='l')doLiar();
@@ -441,6 +455,9 @@ addEventListener('keyup',e=>{if(e.key===' ')trigUp();if(e.key.toLowerCase()==='c
 const tags=[1,2,3].map(()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<span class="bub"></span><b></b><small></small><span class="info"></span>';$('tags').appendChild(t);return t});
 const dots=u=>'●'.repeat(clamp(u|0,0,6))+'○'.repeat(6-clamp(u|0,0,6));
 function refresh(){
+  if(S.mode==='dice'&&mode!=='select'){diceRefresh();return}
+  $('bidbox').hidden=true;
+  $('keysDice').hidden=true;$('keysCards').hidden=false;
   const mine=S.phase==='you',n=hand.filter(h=>h.userData.sel).length;
   $('playBtn').disabled=!(mine&&!S.mustCall&&n>=1);
   $('playBtn').textContent=n?`Throw ${n} as ${NAME[S.table]}`:'Throw cards';
@@ -462,7 +479,7 @@ function tagsUpdate(now){
     const rx=(v.x+1)/2*innerWidth,x=clamp(rx,70,innerWidth-70),y=clamp((1-v.y)/2*innerHeight,innerWidth<600?150:120,innerHeight-200);t.dataset.edge=rx<40?'l':rx>innerWidth-40?'r':'';
     t.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
     t.querySelector('b').textContent=p.name;t.querySelector('small').textContent=cast[l].kind+(p.ai?'':' · player');
-    t.querySelector('.info').textContent=!p.alive?'out':p.away?'reconnecting…':`${p.count} card${p.count===1?'':'s'} · ${dots(p.pulls)}`;
+    t.querySelector('.info').textContent=!p.alive?'out':p.away?'reconnecting…':S.mode==='dice'?`${p.count} dice · ${dots(p.pulls)}`:`${p.count} card${p.count===1?'':'s'} · ${dots(p.pulls)}`;
     const b=t.querySelector('.bub'),txt=p.alive&&p.bubble&&now<p.bubbleT?p.bubble:'';if(b.textContent!==txt)b.textContent=txt;
     b.classList.toggle('liar',/Liar|Lies/.test(txt));t.classList.toggle('turn',p.alive&&S.focus===l);t.classList.toggle('dead',!p.alive);
   }

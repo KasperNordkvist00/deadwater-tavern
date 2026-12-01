@@ -76,7 +76,13 @@ function noiseTex(base,amt,rep){return canvasTex(256,256,(x,w,h)=>{x.fillStyle=b
 
 /* ---------- materials ---------- */
 const MAT={
-  floor:M('#ffffff',{map:woodTex('#4a2214',[5,5]),roughness:.7}),
+  // flagstones with soft joints: no thin high-contrast lines, so nothing shimmers in the distance
+  floor:M('#ffffff',{map:canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#2a1c14';x.fillRect(0,0,w,h);
+    const rows=4;let y=0;for(let r=0;r<rows;r++){const rh=h/rows;let xx=-(r%2)*w/6;while(xx<w){const sw=w/3*(.7+Math.random()*.5);
+      const g=x.createLinearGradient(xx,y,xx+sw,y+rh);const base=58+Math.random()*22;g.addColorStop(0,`rgb(${base+18},${base},${base-14})`);g.addColorStop(1,`rgb(${base+6},${base-10},${base-24})`);
+      x.fillStyle=g;rr(x,xx+6,y+6,sw-12,rh-12,22);x.fill();xx+=sw}y+=rh}
+    x.filter='blur(6px)';x.globalAlpha=.5;x.drawImage(x.canvas,0,0);x.filter='none';x.globalAlpha=1;
+    for(let i=0;i<9000;i++){x.fillStyle=`rgba(${Math.random()<.5?'255,220,190':'0,0,0'},${Math.random()*.05})`;x.fillRect(Math.random()*w,Math.random()*h,3,3)}},[4,4]),roughness:.85,envMapIntensity:.1}),
   wall:M('#ffffff',{map:woodTex('#3a1a10',[4,1.5]),roughness:.85}),
   wood:M('#ffffff',{map:woodTex('#5e2a16',[1,1]),roughness:.6}),
   polish:M('#ffffff',{map:woodTex('#6e3018',[3,.3]),roughness:.35,envMapIntensity:.45}),
@@ -106,7 +112,7 @@ const room=new THREE.Group();scene.add(room);
     x.strokeStyle='#b5822c';x.lineWidth=10;for(const r of[240,200,120]){x.beginPath();x.arc(w/2,h/2,r,0,7);x.stroke()}
     x.lineWidth=4;for(let a=0;a<24;a++){const t=a/24*Math.PI*2;x.beginPath();x.moveTo(w/2+Math.cos(t)*130,h/2+Math.sin(t)*130);x.lineTo(w/2+Math.cos(t)*195,h/2+Math.sin(t)*195);x.stroke()}
     for(let i=0;i<6000;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.15})`;x.fillRect(Math.random()*w,Math.random()*h,2,2)}}),roughness:1}));
-  rug.rotation.x=-Math.PI/2;rug.position.y=.012;rug.receiveShadow=true;room.add(rug);
+  rug.rotation.x=-Math.PI/2;rug.position.y=.02;rug.receiveShadow=true;room.add(rug);
   // window with moonlight on the left wall
   const win=new THREE.Group();win.position.set(-4.93,1.9,-.6);win.rotation.y=Math.PI/2;room.add(win);
   const glass=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.1),new THREE.MeshBasicMaterial({color:0x2a4c86}));win.add(glass);
