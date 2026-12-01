@@ -59,7 +59,7 @@ function npcBuild(exclude){
 }
 function lifeUpdate(t,dt,lookAtTable){
   FIRE.flames.forEach(f=>{const u=f.userData,s=u.s*(.8+.25*Math.sin(t*9+u.ph)+.1*Math.sin(t*23+u.ph*2));f.scale.set(.8+.2*Math.sin(t*7+u.ph),s,1);f.position.x=u.x+Math.sin(t*5+u.ph)*.015});
-  FIRE.lights[0].intensity=1.4+Math.sin(t*8)*.15+Math.random()*.25;
+  FIRE.lights[0].intensity=1.45+Math.sin(t*1.9)*.08+Math.sin(t*4.3)*.05+Math.sin(t*.6)*.06;
   const reg=NPC.list.filter(n=>n.kind==='regular');
   NPC.list.forEach(n=>{
     const c=n.c;let target;

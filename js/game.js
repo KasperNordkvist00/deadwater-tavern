@@ -397,7 +397,7 @@ canvas.addEventListener('pointermove',e=>{
   if(down&&down.touch){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>10)down.moved=true;
     if(down.moved&&mode==='seat'){CAM.yawT=clamp(down.yaw+dx*.005,-1.15,1.15);CAM.pitchT=clamp(down.pitch+dy*.003,-.4,.45);CAM.userT=performance.now()}}
 });
-canvas.addEventListener('pointerup',e=>{if(down&&!down.moved&&e.button!==2)toggle(pickCard(e));down=null});
+canvas.addEventListener('pointerup',e=>{if(down&&!down.moved&&e.button!==2){if(!FINE&&e.clientY>innerHeight*.78&&S.phase!=='you')peekT=performance.now()+3000;else toggle(pickCard(e))}down=null});
 document.addEventListener('mouseleave',()=>{CAM.px=0;CAM.py=0});
 function doPlay(){if(S.phase!=='you'||S.mustCall)return;const idxs=hand.map((m,k)=>m.userData.sel?k:-1).filter(k=>k>=0);if(!idxs.length)return;S.phase='';refresh();sendIntent({type:'play',idxs})}
 function doLiar(){if(S.phase!=='you'||!S.last||S.last.by===0)return;S.phase='';refresh();sendIntent({type:'call'})}
@@ -427,6 +427,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
   if(k===' '&&trig.on){e.preventDefault();if(!trig.t0&&!e.repeat)trig.t0=performance.now();return}
   if(mode==='select'){if(!$('pickCard').hidden&&!$('select').hidden){if(k==='arrowleft'||k==='a')showPick(pick-1);if(k==='arrowright'||k==='d')showPick(pick+1);if(k==='enter'){e.preventDefault();audio();startSolo()}}return}
+  if(k==='c'){peekKey=true;return}
   if(k>='1'&&k<='5'){toggle(hand[+k-1]);return}
   if(k===' '||k==='enter'){e.preventDefault();doPlay()}
   if(k==='l')doLiar();
@@ -434,7 +435,7 @@ addEventListener('keydown',e=>{
   if(k==='m'){audio();setMuted(!AUD.muted);$('v-mute').checked=AUD.muted}
   if(k==='h'||k==='?')$('help').hidden=!$('help').hidden;
 });
-addEventListener('keyup',e=>{if(e.key===' ')trigUp()});
+addEventListener('keyup',e=>{if(e.key===' ')trigUp();if(e.key.toLowerCase()==='c')peekKey=false});
 
 /* ---------- HUD ---------- */
 const tags=[1,2,3].map(()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<span class="bub"></span><b></b><small></small><span class="info"></span>';$('tags').appendChild(t);return t});
@@ -473,8 +474,12 @@ const tmpO=new THREE.Object3D(),tv=new THREE.Vector3(),tv2=new THREE.Vector3();
 function seatBase(){return cam.aspect<1?new THREE.Vector3(0,1.4,1.88):new THREE.Vector3(0,1.3,1.74)}
 function handGeom(){const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect;return{d,vh,vw}}
 // your cards fan out from a pivot in your left paw, like a real one-handed fan
-function handPivot(){const{d,vh}=handGeom(),reserve=((innerWidth<600?150:110)/innerHeight)*vh;return new THREE.Vector3(0,-vh/2+reserve+.01,-d)}
-function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.2:.24),R=.1;
+// the fan rests low at the bottom edge so the table stays visible, and comes up on your turn,
+// when you move the mouse to the bottom of the screen, hold C, or tap the bottom edge on a phone
+let handLift=0,peekKey=false,peekT=0;
+function handWanted(){return S.phase==='you'||(FINE&&CAM.py>.3&&mode==='seat')||peekKey||performance.now()<peekT}
+function handPivot(){const{d,vh}=handGeom(),reserve=((innerWidth<600?150:110)/innerHeight)*vh,up=-vh/2+reserve+.01,low=-vh/2-.045;return new THREE.Vector3(0,low+(up-low)*handLift,-d)}
+function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.25:.29),R=.105;
   const v=new THREE.Vector3(p.x+Math.sin(th)*R,p.y+Math.cos(th)*R,p.z+k*.0015);v.rz=-th;v.th=th;return v}
 const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
@@ -498,10 +503,11 @@ function cameraUpdate(t,dt,now){
   else{cam.position.copy(tmpO.position);cam.quaternion.copy(tmpO.quaternion)}
 }
 function handUpdate(dt){
+  handLift+=((handWanted()?1:0)-handLift)*(1-Math.exp(-dt*7));
   const n=hand.length,kk=1-Math.exp(-dt*14),{d}=handGeom();let first=null,last=null;
-  hand.forEach((m,k)=>{if(!m.visible)return;const s=handSlot(k,n),sel=m.userData.sel,hov=m===hover&&S.phase==='you'&&!S.mustCall,lift=(sel?.035:0)+(hov?.014:0);
+  hand.forEach((m,k)=>{if(!m.visible)return;const s=handSlot(k,n),sel=m.userData.sel,hov=m===hover&&S.phase==='you'&&!S.mustCall,lift=(sel?.052:0)+(hov?.016:0);
     first=first||s;last=s;
-    m.position.x+=(s.x+Math.sin(s.th)*lift-m.position.x)*kk;m.position.y+=(s.y+Math.cos(s.th)*lift-m.position.y)*kk;m.position.z=s.z+(sel?.01:0);
+    m.position.x+=(s.x+Math.sin(s.th)*lift-m.position.x)*kk;m.position.y+=(s.y+Math.cos(s.th)*lift-m.position.y)*kk;m.position.z=s.z;
     m.rotation.z+=(s.rz-m.rotation.z)*kk;const gl=m.userData.glow;gl.material.opacity+=((sel?.9:0)-gl.material.opacity)*kk});
   if(!paws)return;
   const show=mode==='seat'&&P[0]&&P[0].alive;
