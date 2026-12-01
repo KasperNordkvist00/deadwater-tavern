@@ -64,7 +64,7 @@ function renderStakes(){
   if(stake>WALLET.coins){stake=0;renderStakes()}
 }
 function payStake(v){if(v<=0)return 0;const p=Math.min(v,WALLET.coins);WALLET.coins-=p;saveWallet();return p}
-function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.coins+=pot+15}else WALLET.coins+=5;saveWallet();submitScore();cloudSave(true);
+function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.coins+=pot+15}else WALLET.coins+=5;saveWallet();submitScore();cloudSave(true);setTimeout(()=>WALL_BOARD.load(),1500);
   return won?`+${pot+15} coins`:`+5 coins for playing${paid?` (stake of ${paid} lost)`:''}`}
 
 /* ---------- shop ---------- */
@@ -166,3 +166,36 @@ async function cloudLoad(){
     $('pfMsg').textContent='Profile loaded. Reloading the tavern…';setTimeout(()=>location.reload(),900)}
   catch(e){$('pfMsg').textContent=`Could not load: ${e.message}`}
 }
+
+/* ---------- easter egg: the leaderboard as a weathered "Wanted" board on the tavern's back wall ---------- */
+const WALL_BOARD=(()=>{
+  const c=document.createElement('canvas');c.width=512;c.height=640;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
+  const g=new THREE.Group();g.position.set(-3.15,1.95,-4.86);
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(1.12,1.38,.05),MAT.wood);frame.position.z=-.02;g.add(frame);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.25),M('#ffffff',{map:tex,roughness:.9,emissive:new THREE.Color('#ffffff'),emissiveMap:tex,emissiveIntensity:.22}));face.position.z=.006;g.add(face);
+  for(const x of[-.46,.46])for(const y of[-.58,.58]){const n=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),MAT.brass);n.position.set(x,y,.01);g.add(n)}
+  const lamp=new THREE.PointLight(0xffb066,.5,2.4,2);lamp.position.set(0,.9,.5);g.add(lamp);
+  scene.add(g);
+  let rows=null;
+  function draw(){const x=c.getContext('2d'),w=c.width,h=c.height;
+    // old paper on planks
+    x.fillStyle='#3b2416';x.fillRect(0,0,w,h);
+    x.fillStyle='#d8c39a';x.beginPath();x.moveTo(28,22);x.lineTo(w-24,30);x.lineTo(w-30,h-26);x.lineTo(34,h-20);x.closePath();x.fill();
+    const gr=x.createRadialGradient(w/2,h/2,80,w/2,h/2,w*.75);gr.addColorStop(0,'rgba(255,240,200,.25)');gr.addColorStop(1,'rgba(90,50,20,.55)');x.fillStyle=gr;x.fill();
+    for(let i=0;i<2500;i++){x.fillStyle=`rgba(80,45,15,${Math.random()*.08})`;x.fillRect(28+Math.random()*(w-56),24+Math.random()*(h-48),2,2)}
+    x.fillStyle='#2a160b';x.textAlign='center';
+    x.font="400 76px 'Pirata One', serif";x.fillText('WANTED',w/2,104);
+    x.font="400 26px 'Pirata One', serif";x.fillText('the deadliest sailors on the docks',w/2,140);
+    x.strokeStyle='#2a160b';x.lineWidth=3;x.beginPath();x.moveTo(70,158);x.lineTo(w-70,158);x.stroke();
+    const list=rows||[];x.textAlign='left';
+    if(!list.length){x.textAlign='center';x.font="400 28px 'Pirata One', serif";x.fillText(rows?'No outlaws yet.':'…',w/2,260);x.fillText(rows?'Win a game to be the first.':'',w/2,300)}
+    list.slice(0,7).forEach((e,k)=>{const y=212+k*56,me=e.pid===PID;
+      x.font=`400 ${k?32:38}px 'Pirata One', serif`;x.fillStyle=me?'#7a1a0e':'#2a160b';
+      x.fillText(`${k+1}. ${cleanText(e.name,14)||'Sailor'}`,62,y);
+      x.textAlign='right';x.fillText(`${e.wins|0} wins`,w-62,y);x.textAlign='left'});
+    x.font="400 24px 'Pirata One', serif";x.textAlign='center';x.fillStyle='#4a2a14';x.fillText('Reward: eternal glory',w/2,h-44);
+    tex.needsUpdate=true}
+  async function load(){try{const r=await fetch('/api/leaderboard',{cache:'no-store'});const d=await r.json();rows=Array.isArray(d.top)?d.top:[]}catch(e){if(!rows)rows=[]}draw()}
+  draw();(document.fonts?document.fonts.ready:Promise.resolve()).then(load);setInterval(()=>{if(!document.hidden)load()},90000);
+  return{load};
+})();
