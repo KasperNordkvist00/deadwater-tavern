@@ -16,7 +16,7 @@ function supaRoom(){
   return{async join(name){
     if(!client){if(!window.supabase)await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js');
       // worker:true keeps the connection's heartbeat going while the tab is in the background
-      client=window.supabase.createClient(DT_CONFIG.supabaseUrl,DT_CONFIG.supabaseKey,{realtime:{worker:true,params:{eventsPerSecond:40}}})}
+      client=window.__dtClient=window.supabase.createClient(DT_CONFIG.supabaseUrl,DT_CONFIG.supabaseKey,{realtime:{worker:true,params:{eventsPerSecond:40}}})}
     const peer=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
     let ch=null,pres={},snap=[],trackT=null,lastTrack=0,live=true,connected=false,changedAt=Date.now(),rebuildT=null;
     const L=[],C=[],M=[],others=new Map(),seenJs=new Map();
@@ -40,12 +40,16 @@ function supaRoom(){
       c.on('broadcast',{event:'m'},msg=>{if(ch!==c)return;const m=msg&&msg.payload;M.forEach(f=>{try{f(m)}catch(e){console.error(e)}})});
       c.subscribe(s=>{if(ch!==c)return;
         if(s==='SUBSCRIBED'){setConn(true);track();if(resolveFirst){resolveFirst();resolveFirst=null}}
-        else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){setConn(false);if(live)rebuildSoon(1500)}});
+        // the library rejoins by itself after a blip (and calls back SUBSCRIBED); only if that fails do we rebuild
+        else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){setConn(false);if(live)rebuildSoon(10000)}});
     }
-    // a channel that dropped is thrown away and built again; the server sees a fresh join with the same presence
-    function rebuildSoon(ms){if(rebuildT||!live)return;rebuildT=setTimeout(()=>{rebuildT=null;if(!live||connected)return;const old=ch;ch=null;try{client.removeChannel(old)}catch(e){}build()},ms)}
-    const watch=setInterval(()=>{if(live&&!connected&&Date.now()-changedAt>8000)rebuildSoon(0)},3000);
-    const wake=()=>{if(!live)return;if(!document.hidden){if(!connected)rebuildSoon(0);else track()}};
+    // A channel that stays down is removed and built again. The removal must finish first: the library hands back
+    // the existing channel for a topic that is still in its list, so building at once just got the old one back.
+    function rebuildSoon(ms){if(rebuildT||!live)return;rebuildT=setTimeout(async()=>{
+      if(!live||connected){rebuildT=null;return}const old=ch;ch=null;try{if(old)await client.removeChannel(old)}catch(e){}
+      rebuildT=null;if(live&&!ch)build()},ms)}
+    const watch=setInterval(()=>{if(live&&!connected&&Date.now()-changedAt>12000)rebuildSoon(0)},3000);
+    const wake=()=>{if(!live)return;if(!document.hidden){if(!connected&&Date.now()-changedAt>3000)rebuildSoon(500);else if(connected)track()}};
     document.addEventListener('visibilitychange',wake);addEventListener('online',wake);
     snap=Object.freeze([meP()]);
     await new Promise((res,rej)=>{resolveFirst=res;const to=setTimeout(()=>{if(resolveFirst){resolveFirst=null;live=false;clearInterval(watch);try{client.removeChannel(ch)}catch(e){}rej(new Error('timeout'))}},15000);

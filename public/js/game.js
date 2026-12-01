@@ -3,15 +3,16 @@
 
 /* ---------- table positions, guns, deck, table card ---------- */
 // Four places around the table. With fewer players, LAYOUTS spreads them out; position 0 is always you.
-const SEAT=[[0,1.55],[-1.55,0],[0,-1.55],[1.55,0]];
+const SR=1.35;// chairs sit closer around the smaller table
+const SEAT=[[0,SR],[-SR,0],[0,-SR],[SR,0]];
 const LAYOUTS={2:[0,2],3:[0,1,3],4:[0,1,2,3]};
 const GUN=SEAT.map(()=>makeGun());
 const GUN_HOME=SEAT.map((s,i)=>{const o=new THREE.Object3D();o.position.set(s[0],0,s[1]);o.lookAt(0,0,0);o.updateMatrixWorld();
   const x=i?.34:-.34,p=o.localToWorld(new THREE.Vector3(x,TABLE_Y+.016,.66)),t=o.localToWorld(new THREE.Vector3(x*.2,TABLE_Y+.016,.8));
   const d=new THREE.Object3D();d.position.copy(p);d.lookAt(t);d.rotateZ(Math.PI/2);return{p,q:d.quaternion.clone()}});
 GUN.forEach((g,i)=>{g.position.copy(GUN_HOME[i].p);g.quaternion.copy(GUN_HOME[i].q)});
-scene.add(box(.17,.03,.07,MAT.brass,0,TABLE_Y+.015,-.12));
-const tableCard=cardMesh('king');tableCard.scale.setScalar(1.25);tableCard.position.set(0,TABLE_Y+.1,-.12);tableCard.rotation.x=-.12;tableCard.visible=false;scene.add(tableCard);
+// the table card floats over the middle of the table and slowly turns, its face on both sides
+const tableCard=cardMesh('king');tableCard.scale.setScalar(1.6);tableCard.position.set(0,TABLE_Y+.2,0);tableCard.visible=false;scene.add(tableCard);
 const DECK_POS=new THREE.Vector3(.2,TABLE_Y+.002,-.05);
 const deck=makeDeck();deck.position.copy(DECK_POS);deck.rotation.y=.3;deck.visible=false;scene.add(deck);
 const fp=new THREE.Group();cam.add(fp);const handG=new THREE.Group();fp.add(handG);
@@ -115,9 +116,13 @@ function backToSelect(){
 }
 function onHostGone(){if(mode==='select'&&$('lobby').hidden)return;
   overlay(`<h2 class="red">The host is not answering</h2><p>We have not heard from the host for a minute. Their phone may be locked or their game in the background. The game picks up again as soon as they are back.</p>`,[['Keep waiting','play',()=>{$('ov').hidden=true}],['Leave the table','ghost2',async()=>{await netLeave();backToSelect();panel('pickCard')}]])}
-function onHostAway(){if(mode!=='select')$('net').textContent='Waiting for the host… the game carries on when they are back.';$('net').hidden=mode==='select'}
+function onHostAway(){if(mode!=='select')$('net').textContent=navigator.onLine===false?'Your internet connection dropped. Waiting for it to come back…':'Waiting for the host… the game carries on when they are back.';$('net').hidden=mode==='select'}
 function onHostBack(){$('net').hidden=true;if(/host is not answering/.test($('box').textContent))$('ov').hidden=true}
-function onNetStatus(){if(mode==='select')return;const off=NET.table&&NET.status==='reconnecting';$('net').textContent='Connection lost. Reconnecting…';$('net').hidden=!off}
+// the notice only shows if the connection stays down for 3 s, so a quick blip that heals itself goes unnoticed
+let netOffT=null;
+function onNetStatus(){clearTimeout(netOffT);if(mode==='select')return;const off=NET.table&&NET.status==='reconnecting';
+  if(!off){if(/Reconnecting/.test($('net').textContent))$('net').hidden=true;return}
+  netOffT=setTimeout(()=>{if(mode!=='select'&&NET.table&&NET.status==='reconnecting'){$('net').textContent='Connection lost. Reconnecting…';$('net').hidden=false}},3000)}
 async function onHostState(st,hpk){
   if(!st||typeof st!=='object'||!st.g||!Array.isArray(st.seats)||!Array.isArray(st.log))return;
   CL.hostPk=String(hpk||'');
@@ -499,7 +504,7 @@ function tagsUpdate(now){
 /* ---------- camera and hand ---------- */
 const tmpO=new THREE.Object3D(),tv=new THREE.Vector3(),tv2=new THREE.Vector3();
 // in Liar's Dice you lean in over the table, so the dice in front of you are easy to see
-function seatBase(){const a=cam.aspect<1?new THREE.Vector3(0,1.4,1.88):new THREE.Vector3(0,1.3,1.74),b=cam.aspect<1?new THREE.Vector3(0,1.5,1.5):new THREE.Vector3(0,1.42,1.42);return a.lerp(b,CAM.lean||0)}
+function seatBase(){const a=cam.aspect<1?new THREE.Vector3(0,1.4,SR+.33):new THREE.Vector3(0,1.3,SR+.19),b=cam.aspect<1?new THREE.Vector3(0,1.5,SR-.05):new THREE.Vector3(0,1.42,SR-.13);return a.lerp(b,CAM.lean||0)}
 function handGeom(){const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect;return{d,vh,vw}}
 // your cards fan out from a pivot in your left paw, like a real one-handed fan
 // the fan rests low at the bottom edge so the table stays visible, and comes up on your turn,
@@ -511,7 +516,7 @@ function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.25:.29),R=.105
   const v=new THREE.Vector3(p.x+Math.sin(th)*R,p.y+Math.cos(th)*R,p.z+k*.0015);v.rz=-th;v.th=th;return v}
 const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
-  if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.18,.28);cam.lookAt(0,1.0,1.55);return}
+  if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.18,SR-1.27);cam.lookAt(0,1.0,SR);return}
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
   CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));
@@ -559,7 +564,8 @@ function frame(now){
   requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   // keep it smooth: lower the render resolution a step if frames stay slow
   slowT=dt>.026?slowT+dt:Math.max(0,slowT-dt*.5);if(slowT>2&&pr>1){pr=Math.max(1,pr-.25);R.setPixelRatio(pr);composer.setPixelRatio&&composer.setPixelRatio(pr);fit();slowT=0}
-  runAnims(now);sceneUpdate(t,dt);cameraUpdate(t,dt,now);
+  runAnims(now);sceneUpdate(t,dt);
+  if(tableCard.visible){tableCard.rotation.set(0,t*.8,0);tableCard.position.y=TABLE_Y+.2+Math.sin(t*1.4)*.012}cameraUpdate(t,dt,now);
   for(let l=0;l<4;l++){const c=C[l];if(!c)continue;const f=S.focus;let tp;
     if(f==='pile'||f===l)tp=tv.set(0,TABLE_Y,.15);else if(typeof f==='number'&&C[f])tp=headPos(C[f],tv);else tp=tv.copy(cam.position);
     charUpdate(c,t,dt,tp)}
