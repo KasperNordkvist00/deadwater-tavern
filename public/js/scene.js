@@ -1,6 +1,14 @@
 // scene.js: renderer, post-processing, the tavern room, props, cards and revolvers
 const $=id=>document.getElementById(id);
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// Timers that keep their pace in a background tab: browsers slow a hidden page's own timers (to once a
+// minute after a while), which froze the game for everyone when the host's window was behind another one.
+// A small worker keeps the clock instead.
+const TICK=(()=>{let w=null,n=0;const cb=new Map();
+  try{w=new Worker(URL.createObjectURL(new Blob(["const t={};onmessage=e=>{const d=e.data;if(d.c==='t')t[d.id]=setTimeout(()=>{delete t[d.id];postMessage(d.id)},d.ms);else if(d.c==='i')t[d.id]=setInterval(()=>postMessage(d.id),d.ms)}"],{type:'text/javascript'})));
+    w.onmessage=e=>{const f=cb.get(e.data);if(!f)return;if(f.once)cb.delete(e.data);try{f.fn()}catch(err){console.error(err)}};w.onerror=()=>{w=null}}catch(e){w=null}
+  return{timeout(fn,ms){if(!w)return setTimeout(fn,ms);const id=++n;cb.set(id,{fn,once:true});w.postMessage({c:'t',id,ms:Math.max(0,ms|0)})},
+    interval(fn,ms){if(!w)return setInterval(fn,ms);const id=++n;cb.set(id,{fn});w.postMessage({c:'i',id,ms})}}})();
+const sleep=ms=>new Promise(r=>TICK.timeout(r,ms));
 const rnd=n=>Math.floor(Math.random()*n);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,k)=>a+(b-a)*k;
@@ -319,3 +327,5 @@ const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
 function tween(ms,fn,e){return new Promise(res=>anims.push({t0:performance.now(),ms,fn,res,e:e||ease}))}
 function moveTo(o,p,q,ms){const p0=o.position.clone(),q0=o.quaternion.clone();return tween(ms,k=>{o.position.lerpVectors(p0,p,k);if(q)o.quaternion.copy(q0).slerp(q,k)})}
 function runAnims(now){for(let k=anims.length-1;k>=0;k--){const a=anims[k],q=Math.min(1,(now-a.t0)/a.ms);a.fn(a.e(q));if(q>=1){anims.splice(k,1);a.res()}}}
+// a hidden tab draws no frames; animations still finish so the game keeps up and is current when you look again
+TICK.interval(()=>{if(document.hidden)runAnims(performance.now())},200);

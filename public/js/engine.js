@@ -95,7 +95,7 @@ function engineIntent(seat,act){
     if(ix.length<1||ix.length>3)return false;ENG.wait=null;w.res({type:'play',ix});return true}
   return false;
 }
-setInterval(()=>{const w=ENG.wait;if(!w||Date.now()<w.deadline)return;ENG.wait=null;
+TICK.interval(()=>{const w=ENG.wait;if(!w||Date.now()<w.deadline)return;ENG.wait=null;
   if(w.type==='trigger')w.res();else w.res(ENG.seats[w.seat].kind==='ai'?aiDecide(w.seat,w.must):autoAction(w.seat,w.must))},400);
 function engEmoteReact(g,k){
   if(!ENG.on||!EMOTES[k])return;const type=EMOTES[k][1];if(type==='trust')ENG.trust+=.06;
