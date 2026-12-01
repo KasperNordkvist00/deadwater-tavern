@@ -147,6 +147,8 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .pfstats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pfstats div{display:grid;justify-items:center;background:#120c08;border:1px solid var(--line);border-radius:8px;padding:8px 4px}
 .pfstats b{font-size:20px;color:var(--brass)}.pfstats span{font-size:11px;opacity:.75}
 @media(max-width:480px){.pfstats{grid-template-columns:repeat(3,1fr)}}
+#ver{position:fixed;right:8px;bottom:6px;font-size:11px;color:#a8977a;opacity:.6;pointer-events:none;z-index:2}
+#hud:not([hidden])~#ver,body:has(#hud:not([hidden])) #ver{display:none}
 .homefab{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));z-index:30;pointer-events:auto}
 .bidbox{pointer-events:auto;display:grid;gap:4px;justify-items:center;background:#120c08aa;border:1px solid var(--line);border-radius:16px;padding:6px 12px;margin-bottom:6px}
 .bidbox[hidden],.keys[hidden]{display:none}
@@ -204,6 +206,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 
 <canvas id="c"></canvas>
 <div id="loading">Lighting the lamps…</div>
+<div id="ver">v0</div>
 
 <div id="select" hidden>
   <div class="title"><h1>Deadwater Tavern</h1><p>Pick who takes the empty chair.</p></div>

@@ -170,11 +170,11 @@ function netSet(patch){
   if(any)t.presence(pres).catch(()=>{});
 }
 let stT=null;
-function netSendState(){if(stT)return;stT=setTimeout(()=>{stT=null;if(NET.table&&NET.table.send&&NET.role==='host')NET.table.send({t:'st',f:PID,r:'host',pk:NET.pkB64,st:NET.myState||null})},40)}
+function netSendState(){if(stT)return;stT=1;TICK.timeout(()=>{stT=null;if(NET.table&&NET.table.send&&NET.role==='host')NET.table.send({t:'st',f:PID,r:'host',pk:NET.pkB64,st:NET.myState||null})},40)}
 // the host's heartbeat: the latest state every 2.5 s, so anyone who missed a message catches up by itself
-setInterval(()=>{if(NET.table&&NET.table.send&&NET.role==='host')netSendState()},2500);
+TICK.interval(()=>{if(NET.table&&NET.table.send&&NET.role==='host')netSendState()},2500);
 // a move that the host has not confirmed yet is sent again
-setInterval(()=>{const p=NET.pending;if(!p||!NET.table||!NET.table.send)return;
+TICK.interval(()=>{const p=NET.pending;if(!p||!NET.table||!NET.table.send)return;
   if(++p.tries>10){NET.pending=null;return}NET.table.send({t:'act',f:PID,a:p.a})},1200);
 function netMsg(m){
   if(!m||typeof m!=='object')return;const id=cleanPid(m.f);if(!id||id===PID)return;
@@ -190,7 +190,7 @@ function netMsg(m){
   if(m.t==='emo'&&m.e&&typeof m.e.seq==='number'){if(m.e.seq>(NET.lastEmo[id]||0)){NET.lastEmo[id]=m.e.seq;onRemoteEmote(id,m.e.k)}}
 }
 // players watch the host's heartbeat: a short gap shows a notice; a long one asks whether to keep waiting
-setInterval(()=>{
+TICK.interval(()=>{
   if(NET.role!=='player'||!NET.table||!NET.table.send||!NET.hostSeen)return;const quiet=Date.now()-NET.hostAt;
   if(quiet>9000&&!NET.awayShown){NET.awayShown=true;if(typeof onHostAway==='function')onHostAway()}
   if(quiet>60000&&!NET.goneShown){NET.goneShown=true;if(typeof onHostGone==='function')onHostGone()}
