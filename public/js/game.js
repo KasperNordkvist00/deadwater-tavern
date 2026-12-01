@@ -220,25 +220,40 @@ const HANDLERS={
   async play(ev){
     const l=li(ev.s),n=clamp(ev.n|0,1,3),meshes=[];S.phase='';S.waitAck=0;S.turnEnd=0;
     if(me0(l)){
+      // your right paw reaches into the fan, takes the cards and swings them onto the pile
       const ix=(Array.isArray(ev.ix)?ev.ix:[]).slice().sort((a,b)=>b-a);
-      const grab=ix.map(k=>hand[k]).filter(Boolean),at=new THREE.Vector3();
-      if(paws&&grab.length&&!Q.length){grab.forEach(h=>at.add(h.position));at.divideScalar(grab.length);
-        S.throwing=true;paws.R.position.set(at.x+.25,at.y-.25,at.z+.05);
-        await tween(240,k=>paws.R.position.set(lerp(at.x+.25,at.x+.035,k),lerp(at.y-.25,at.y-.03,k),at.z+.03),easeOut);sCard()}
+      const grab=ix.map(k=>hand[k]).filter(Boolean),at=new THREE.Vector3(),pw=new THREE.Vector3();
+      const anim=paws&&grab.length&&!Q.length;
+      if(anim){grab.forEach(h=>at.add(h.position));at.divideScalar(grab.length);
+        S.throwing=true;const st=new THREE.Vector3(at.x+.26,at.y-.3,at.z+.06),en=new THREE.Vector3(at.x+.028,at.y-.032,at.z+.03);paws.R.position.copy(st);
+        await tween(300,k=>paws.R.position.lerpVectors(st,en,k),ease);sCard()}
       ix.forEach(k=>{const hm=hand[k];if(!hm)return;const m=cardMesh(hm.userData.rank);hm.getWorldPosition(m.position);hm.getWorldQuaternion(m.quaternion);
         scene.add(m);meshes.push(m);handG.remove(hm);hand.splice(k,1);P[0].hand.splice(k,1)});
-      if(S.throwing){const p0=paws.R.position.clone();tween(260,k=>paws.R.position.set(p0.x-.02*k,p0.y+.06*k,p0.z-.18*k),easeOut).then(()=>tween(260,k=>paws.R.position.set(p0.x-.02+.3*k,p0.y+.06-.35*k,p0.z-.18)))
-        .then(()=>{S.throwing=false})}
+      if(anim){
+        paws.R.updateMatrixWorld(true);paws.R.getWorldPosition(pw);const offs=meshes.map(m=>m.position.clone().sub(pw)),p0=paws.R.position.clone();
+        await tween(220,k=>{paws.R.position.set(p0.x-.03*k,p0.y+.05*k,p0.z-.17*k);paws.R.updateMatrixWorld(true);paws.R.getWorldPosition(pw);meshes.forEach((m,q)=>m.position.copy(pw).add(offs[q]))},k=>k*k);
+        const p1=paws.R.position.clone();tween(460,k=>paws.R.position.set(p1.x+.3*k,p1.y-.4*k,p1.z+.06*k),ease).then(()=>{S.throwing=false})}
       if(!ENG.on&&CL.hv>=ev.hv&&CL.hand.length!==P[0].hand.length){P[0].hand=CL.hand.slice();buildHand(false)}
     }else{
-      const c=C[l],from=new THREE.Vector3();if(c){c.fan.getWorldPosition(from);tween(260,k=>c.a.reach=k).then(()=>sleep(250)).then(()=>tween(380,k=>c.a.reach=1-k))}
-      for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;m.position.copy(from);if(c)m.quaternion.copy(c.root.quaternion);scene.add(m);meshes.push(m)}
-      P[l].count=Math.max(0,P[l].count-n);updFan(l);
+      // a rival takes cards from their fan with the other paw and tosses them in
+      const c=C[l];
+      if(c&&!Q.length){
+        await tween(330,k=>c.a.grab=k,ease);
+        P[l].count=Math.max(0,P[l].count-n);updFan(l);sCard();
+        for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;c.armR.paw.add(m);m.position.set(.006*k,-.1,.04);m.rotation.set(0,Math.PI,k*.14);m.scale.setScalar(.92);meshes.push(m)}
+        await tween(320,k=>{c.a.grab=1-k;c.a.reach=k},ease);
+        meshes.forEach(m=>{scene.attach(m);m.scale.setScalar(1)});
+        tween(520,k=>c.a.reach=1-k,ease);
+      }else{
+        const from=new THREE.Vector3();if(c)c.fan.getWorldPosition(from);
+        for(let k=0;k<n;k++){const m=cardMesh('back');m.userData.rank=null;m.position.copy(from);if(c)m.quaternion.copy(c.root.quaternion);scene.add(m);meshes.push(m)}
+        P[l].count=Math.max(0,P[l].count-n);updFan(l);
+      }
     }
     S.last={by:l,n:meshes.length||n,meshes};refresh();
-    await Promise.all(meshes.map((m,k)=>sleep(k*120+(me0(l)?0:180)).then(async()=>{
+    await Promise.all(meshes.map((m,k)=>sleep(k*80).then(async()=>{
       const p=pilePos(),q=faceDownQ(),dir=new THREE.Vector3().subVectors(p,m.position).setY(0).normalize();
-      S.pile.push(m);await flyTo(m,p.clone().addScaledVector(dir,-.035),q,Q.length?60:360,.12);sThud();await slide(m,dir,.035,170)})));
+      S.pile.push(m);await flyTo(m,p.clone().addScaledVector(dir,-.04),q,Q.length?60:420,.1);sThud();await slide(m,dir,.04,220)})));
     const c=C[l];
     if(ev.x)bubble(l,ev.x);if(ev.tl&&c){c.a.tell=1.6;c.a.tellType=cast[l].tell}if(ev.md&&c)setMood(c,ev.md,1.6);
     say(`${esc(who(l))} ${vb(l,'throws','throw')} ${n}, claiming <em>${NAME[S.table]}</em>.`);
