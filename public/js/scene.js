@@ -201,7 +201,8 @@ function sceneUpdate(t,dt){
   const a=dust.geometry.attributes.position;
   for(let i=0;i<a.count;i++){let y=a.getY(i)+dt*.02*(1+Math.sin(i))*.6;if(y>TABLE_Y+1.5)y=TABLE_Y+.1;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(t*.3+i)*dt*.01)}
   a.needsUpdate=true;
-  sconces.forEach((s,k)=>{const f=.85+Math.sin(t*11+k*3)*.06+Math.random()*.1;s.l.intensity=.5*f;s.fl.scale.set(f,1.7*f,f)});
+  // calm flame flicker: a few slow sines, never per-frame noise (which strobes on the floor)
+  sconces.forEach((s,k)=>{const f=.92+Math.sin(t*2.3+k*3)*.03+Math.sin(t*5.1+k)*.02+Math.sin(t*.7+k*2)*.02;s.l.intensity=.5*f;s.fl.scale.set(f,1.7*f,f)});
   spot.intensity=3.3+Math.sin(t*2.1)*.04;flashL.intensity*=.8;
   smoke.forEach(m=>{m.quaternion.copy(cam.quaternion);m.rotateZ(m.userData.ph+t*.03);m.position.x+=Math.sin(t*m.userData.s*3+m.userData.ph)*dt*.03;m.position.y+=Math.cos(t*.2+m.userData.ph)*dt*.01});
 }
