@@ -506,9 +506,7 @@ function cameraUpdate(t,dt,now){
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
   CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));
-  const base=seatBase(),pk=S.mode==='dice'&&!S.counting?(DICE.peek||0):0;
-  // peeking under your cup: lean over it and look down at your dice
-  if(pk>.001){base.z-=.2*pk;base.y+=.06*pk}
+  const base=seatBase();
   if(FINE){
     // look where the mouse points; hold still while picking cards
     if(!CAM.overHand&&!trig.on){CAM.yawT=-clamp(deadzone(CAM.px),-1,1)*1.0;CAM.pitchT=clamp(CAM.py*.5,-.18,.22)}
@@ -519,7 +517,7 @@ function cameraUpdate(t,dt,now){
   }
   const kc=1-Math.exp(-dt*5);CAM.yaw+=(CAM.yawT-CAM.yaw)*kc;CAM.pitch+=(CAM.pitchT-CAM.pitch)*kc;CAM.roll+=(CAM.rollT-CAM.roll)*kc*.7;
   const p0=Math.atan2(.85-base.y,base.z);
-  tmpO.position.copy(base);tmpO.position.y+=Math.sin(t*.9)*.003;tmpO.rotation.set(p0-CAM.pitch-pk*.42,CAM.yaw*(1-pk*.7),CAM.roll,'YXZ');
+  tmpO.position.copy(base);tmpO.position.y+=Math.sin(t*.9)*.003;tmpO.rotation.set(p0-CAM.pitch,CAM.yaw,CAM.roll,'YXZ');
   if(shake>.0005){tmpO.position.x+=(Math.random()-.5)*shake;tmpO.position.y+=(Math.random()-.5)*shake;shake*=.9}
   if(CAM.blend<1&&CAM.from){const k=ease(CAM.blend);cam.position.lerpVectors(CAM.from.p,tmpO.position,k);cam.quaternion.copy(CAM.from.q).slerp(tmpO.quaternion,k)}
   else{cam.position.copy(tmpO.position);cam.quaternion.copy(tmpO.quaternion)}

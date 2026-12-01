@@ -7,9 +7,9 @@ const DIE_MATS={},DIE_HOT={};
 function dieMat(f,hot){const C=hot?DIE_HOT:DIE_MATS;if(C[f])return C[f];
   const tex=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#e9dcc0';x.fillRect(0,0,w,h);
     const g=x.createRadialGradient(w/2,h/2,10,w/2,h/2,w*.72);g.addColorStop(0,'rgba(255,250,235,.5)');g.addColorStop(1,'rgba(120,90,50,.45)');x.fillStyle=g;x.fillRect(0,0,w,h);
-    FACE_GLYPH(f).forEach(([px,py])=>{x.fillStyle=f===1?'#8f1a10':'#1a110b';x.beginPath();x.arc(px*1.28,py*1.28,11,0,7);x.fill();
+    FACE_GLYPH(f).forEach(([px,py])=>{x.fillStyle=f===1?'#8f1a10':'#1a110b';x.beginPath();x.arc(px*1.28,py*1.28,13.5,0,7);x.fill();
       x.fillStyle='rgba(255,255,255,.18)';x.beginPath();x.arc(px*1.28-3,py*1.28-3,4,0,7);x.fill()})},null,true);
-  return C[f]=M('#ffffff',{map:tex,roughness:.38,envMapIntensity:.5,emissive:hot?new THREE.Color('#ff9a2e'):new THREE.Color(0),emissiveIntensity:hot?.45:0})}
+  return C[f]=M('#d9cdb4',{map:tex,roughness:.72,envMapIntensity:.15,emissive:hot?new THREE.Color('#ff9a2e'):new THREE.Color(0),emissiveIntensity:hot?.45:0})}
 const DIE_GEO=new THREE.BoxGeometry(DIE,DIE,DIE);
 // face f looks up; opposite faces add up to 7 like a real die
 function makeDie(f,hot){f=clamp(f|0,1,6);const rest=[1,2,3,4,5,6].filter(x=>x!==f&&x!==7-f),a=rest[0],b=rest.find(x=>x!==a&&x!==7-a);
@@ -137,8 +137,9 @@ function diceUpdate(dt){
   c.position.set(h.x-k*.24,h.y+k*.08,h.z+k*.02);c.rotation.set(0,0,k*1.15);
   // while the cup is open your dice spread into a row, lowest to highest, and gather again when it closes
   if(S.counting)return;const ds=DICE.dice[0],order=ds.map((m,i)=>i).sort((a,b)=>ds[a].userData.face-ds[b].userData.face);
-  order.forEach((i,r)=>{const m=ds[i],a=clusterAt(h,i,MY_S),b=rowAt(0,r,ds.length,DIE*MY_S*1.25);b.y=a.y;const kk=clamp(k*1.2-.1,0,1);
-    m.position.lerpVectors(a,b,kk);m.position.y+=Math.sin(kk*Math.PI)*.03;m.rotation.set(0,(m.userData.ry||0)*(1-kk),0)})
+  // the camera stays put: the dice slide a little toward the middle, grow and tip their faces toward you
+  const big=1.9;order.forEach((i,r)=>{const m=ds[i],a=clusterAt(h,i,MY_S),b=rowAt(0,r,ds.length,DIE*big*1.3);b.z-=.24;const kk=clamp(k*1.2-.1,0,1);
+    b.y=TABLE_Y+DIE*big*.62;m.position.lerpVectors(a,b,kk);m.position.y+=Math.sin(kk*Math.PI)*.03;m.scale.setScalar(MY_S+(big-MY_S)*kk);m.rotation.set(kk*.95,(m.userData.ry||0)*(1-kk),0)})
 }
 
 /* ---------- the bid panel ---------- */
