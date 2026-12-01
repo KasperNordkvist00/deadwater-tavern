@@ -7,24 +7,23 @@ const THUMB={};// key -> data URL
 
 /* ---------- pictures ---------- */
 let TH=null;
+// A small renderer of its own draws the pictures. (Reading pixels back from a render target of the main
+// renderer came out empty on real graphics cards.) Textures and meshes are shared; it uploads its own copies.
 function thumbRig(){if(TH)return TH;
-  const s=new THREE.Scene();s.environment=scene.environment;
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(256,256,false);
+  r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.setClearColor(0x000000,0);
+  const s=new THREE.Scene();const pm=new THREE.PMREMGenerator(r);s.environment=pm.fromScene(new THREE.RoomEnvironment(),.04).texture;
   s.add(new THREE.HemisphereLight(0xfff2df,0x3a2818,.95));const k=new THREE.DirectionalLight(0xffe4c4,1.5);k.position.set(1.4,2.4,2.6);s.add(k);
   const rim=new THREE.DirectionalLight(0xffc27a,.8);rim.position.set(-2,1.5,-2);s.add(rim);
-  const rt=new THREE.WebGLRenderTarget(256,256);rt.texture.encoding=THREE.sRGBEncoding;
-  return TH={s,rt,cam:new THREE.PerspectiveCamera(26,1,.01,30),px:new Uint8Array(256*256*4),cv:Object.assign(document.createElement('canvas'),{width:256,height:256})}}
+  return TH={r,s,cam:new THREE.PerspectiveCamera(26,1,.01,30)}}
 // frame obj (or a box around `focus`) from the given direction and return a PNG data URL
 function snap(obj,dir,focus,fill){
   const T=thumbRig();T.s.add(obj);obj.updateMatrixWorld(true);
   const box=focus||new THREE.Box3().setFromObject(obj),c=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3());
   const r=Math.max(sz.x,sz.y,sz.z)*.5*(fill||1.15),d=r/Math.tan(T.cam.fov*Math.PI/360);
   T.cam.position.copy(c).addScaledVector(dir.clone().normalize(),d);T.cam.near=d/20;T.cam.far=d*10;T.cam.updateProjectionMatrix();T.cam.lookAt(c);
-  const cc=R.getClearColor(new THREE.Color()),ca=R.getClearAlpha(),tm=R.toneMapping;
-  R.setRenderTarget(T.rt);R.setClearColor(0x000000,0);R.clear();R.render(T.s,T.cam);R.readRenderTargetPixels(T.rt,0,0,256,256,T.px);R.setRenderTarget(null);R.setClearColor(cc,ca);
-  T.s.remove(obj);
-  const x=T.cv.getContext('2d'),im=x.createImageData(256,256);
-  for(let y=0;y<256;y++)im.data.set(T.px.subarray((255-y)*1024,(256-y)*1024),y*1024);// the target is stored bottom-up
-  x.putImageData(im,0,0);return T.cv.toDataURL();
+  T.r.clear();T.r.render(T.s,T.cam);T.s.remove(obj);
+  return T.r.domElement.toDataURL();
 }
 const tick=()=>new Promise(r=>setTimeout(r,0));
 // render one picture at a time; when it is ready, redraw whatever shows it
@@ -52,7 +51,7 @@ function portrait(sp,hat){
   const h=hat==null?myCos().h:hat,key='por:'+sp.id+':'+h;
   return want(key,async()=>{const c=buildChar(dressed(sp,Object.assign({},myCos(),{h})));for(let k=0;k<6;k++)charUpdate(c,k*.05,.05,new THREE.Vector3(0,1.3,3));await tick();await tick();
     c.root.children.filter(o=>o.userData.chair).forEach(o=>o.visible=false);c.root.updateMatrixWorld(true);
-    const h=headPos(c,new THREE.Vector3());const b=new THREE.Box3().setFromCenterAndSize(h.add(new THREE.Vector3(0,-.12,0)),new THREE.Vector3(.5,.55,.5));
+    const hp=headPos(c,new THREE.Vector3());const b=new THREE.Box3().setFromCenterAndSize(hp.add(new THREE.Vector3(0,-.12,0)),new THREE.Vector3(.5,.55,.5));
     return snap(c.root,new THREE.Vector3(.35,.15,1),b,1)});
 }
 function renderPortraits(){const box=$('pDots');if(!box)return;

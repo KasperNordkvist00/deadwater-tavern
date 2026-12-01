@@ -11,9 +11,9 @@ const srv=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[
   fs.readFile(f,(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream'});r.end(b)})});
 await new Promise(r=>srv.listen(0,r));const port=srv.address().port;
 const exe=['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p=>fs.existsSync(p));
-const b=await puppeteer.launch({executablePath:exe,headless:'new',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const b=await puppeteer.launch({executablePath:exe,headless:'new',args:process.env.GPU?['--use-angle=d3d11','--ignore-gpu-blocklist','--enable-gpu']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 try{const p=await b.newPage();await p.setViewport({width:+W,height:+H});
-  p.on('console',m=>{if(['error','warning'].includes(m.type())||/^\[log\]/.test(m.text()))console.log(`[${m.type()}]`,m.text())});p.on('pageerror',e=>console.log('[pageerror]',e.message));
+  p.on('console',m=>{if(['error','warning','warn'].includes(m.type())||/^\[log\]/.test(m.text()))console.log(`[${m.type()}]`,m.text())});p.on('pageerror',e=>console.log('[pageerror]',e.message));
   await p.goto(`http://localhost:${port}/${page}`,{waitUntil:'load',timeout:120000});
   // WAITFOR: an expression to wait for instead of window.READY; EVAL: run this in the page, then wait SETTLE ms
   await p.waitForFunction(process.env.WAITFOR||'window.READY===true',{timeout:+(process.env.WAIT||240000),polling:500});

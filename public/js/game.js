@@ -545,7 +545,10 @@ function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.25:.29),R=.105
 const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
   if(mode==='select'&&WARD.on){wardrobeCamera(t);return}
-  if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.42,SR-1.75);cam.lookAt(0,.92,SR);return}
+  // the menu: on a wide screen the panel is on the right, so the character is framed to the left;
+  // on a narrow one the panel is at the bottom, so the character is framed high
+  if(mode==='select'){const wide=innerWidth>=900&&cam.aspect>=1.25,x=wide?-.62:0;
+    cam.position.set(x+Math.sin(t*.3)*.05,wide?1.38:1.5,SR-(wide?2.15:2.3));cam.lookAt(x,wide?.98:.7,SR);return}
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
   CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));

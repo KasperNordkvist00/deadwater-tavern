@@ -208,6 +208,13 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .wchar .arrow{width:44px;height:44px}
 .wchar b{display:block;font:400 30px/1 'Pirata One',serif;color:var(--ink)}
 .wchar span{color:var(--dim);font-size:13px;font-weight:600}
+/* wide screens: the menu sits on the right so the character in the chair is seen whole on the left */
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  #select{top:0;align-content:center;justify-items:end;padding-right:max(4vw,20px)}
+  #select .title{left:auto;right:max(4vw,20px);width:min(460px,100%)}
+  #select .title h1{font-size:clamp(40px,4.6vw,64px)}
+  #select .pick{margin-top:110px}
+}
 /* character portraits under the name */
 #pDots{gap:8px;flex-wrap:wrap;justify-content:center}
 .por{pointer-events:auto;width:58px;height:58px;padding:0;border-radius:50%;border:2px solid #4a3a28;background:radial-gradient(circle at 50% 40%,#3a2817,#120c08 72%);cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s}
