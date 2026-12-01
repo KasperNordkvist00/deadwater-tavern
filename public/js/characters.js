@@ -9,7 +9,9 @@ const ROSTER=[
   {id:'chick',model:1,shirt:'#2c3e5c',name:'Cluck',kind:'Chicken',fur:'#e6d9a8',coat:'#2c3e5c',accent:'#c9973a',hat:'none',
    trait:{sus:.2,bluff:.3},tell:'shake',blurb:'Armoured, twitchy and loaded with grenades.'},
   {id:'robot',model:1,shirt:'#d9772b',name:'Rusty',kind:'Robot',fur:'#d9772b',coat:'#d9772b',accent:'#2a2a2a',hat:'none',
-   trait:{sus:.06,bluff:.1},tell:'blink',blurb:'Salvage bot. Counts every card, still loses.'}
+   trait:{sus:.06,bluff:.1},tell:'blink',blurb:'Salvage bot. Counts every card, still loses.'},
+  {id:'pug',model:1,shirt:'#2f5fb0',name:'Biscuit',kind:'Pug',fur:'#e2c49a',coat:'#2f5fb0',accent:'#e8e8e8',hat:'own',
+   trait:{sus:.16,bluff:.25},tell:'blink',blurb:'Cooks by day, cheats by night. Smells of gravy.'}
 ];
 // per species: skin finish, palm/pad colour, belly/muzzle colour
 const LOOK={
@@ -23,7 +25,8 @@ const LOOK={
   bunny:{rough:.75,env:.15,pad:'#e8b0a6',light:'#f6e6d8',nail:'#a3141c'},
   witch:{rough:.6,env:.2,pad:'#e8b8a4',light:'#f6dccb',nail:'#7a1016'},
   chick:{rough:.7,env:.15,pad:'#d8c690',light:'#f2e8c4',nail:'#c9a43a'},
-  robot:{rough:.45,env:.5,pad:'#3a3a3a',light:'#e89a52',nail:'#2a2a2a'}
+  robot:{rough:.45,env:.5,pad:'#3a3a3a',light:'#e89a52',nail:'#2a2a2a'},
+  pug:{rough:.8,env:.12,pad:'#c9a27a',light:'#efdcc0',nail:'#5a3a2a'}
 };
 // where hats sit on each sculpted head (head space): y = height of the band, z = forward shift,
 // s = head size against the 0.16 m head the hats are made for, rx = tilt (+ tips the front down)
@@ -363,7 +366,7 @@ function ease3(st,T,F,P,k){if(!st.T){st.T=T.clone();st.F=F.clone();st.P=P.clone(
 function pose(c,dt){
   const a=c.a,t=performance.now()/1000,rub=a.idleType==='rub'&&a.idleT>0?Math.sin(t*11)*.03:0,br=Math.sin(t*1.7+c.phase)*.004;
   const k=dt?1-Math.exp(-dt*10):1;c.sm=c.sm||{L:{},R:{}};let lg=2,rg=0;
-  if(c.custom){const o=c.custom(c,t);_LT.copy(o.L.T);_LF.copy(o.L.F);_LP.copy(o.L.P);_T.copy(o.R.T);_F.copy(o.R.F);_P.copy(o.R.P);lg=o.L.g?1:0;rg=o.R.g?1:0}
+  if(c.custom){const o=c.custom(c,t);_LT.copy(o.L.T);_LF.copy(o.L.F);_LP.copy(o.L.P);_T.copy(o.R.T);_F.copy(o.R.F);_P.copy(o.R.P);lg=o.L.g===2?2:o.L.g?1:0;rg=o.R.g?1:0}
   else{
     // left paw holds the fan, with a slow breathing drift and a small turn when glancing at the cards
     const look=a.idleType==='cards'&&a.idleT>0?1:0;

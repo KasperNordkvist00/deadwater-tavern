@@ -12,10 +12,13 @@ const R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:t
 const S=new THREE.Scene();S.background=new THREE.Color(0x2a2a30);S.add(new THREE.HemisphereLight(0xffffff,0x555566,1.2));
 const y0=+(q.get('y0')||-.52),y1=+(q.get('y1')||.52),x0=+(q.get('x0')||-.52),x1=+(q.get('x1')||.52);
 new THREE.GLTFLoader().load(q.get('f'),g=>{
-  const root=g.scene;root.updateMatrixWorld(true);let src=null;root.traverse(o=>{if(o.isMesh&&!src)src=o});
-  const geo=src.geometry.clone();geo.applyMatrix4(src.matrixWorld);geo.computeBoundingBox();const b=geo.boundingBox,s=1/(b.max.y-b.min.y);
-  geo.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);geo.scale(s,s,s);geo.translate(0,-.5,0);geo.computeBoundingBox();
-  const mat=src.material.clone();mat.skinning=false;const m=new THREE.Mesh(geo,mat);S.add(m);
+  // every mesh of the model, together, normalised as one (as rigged.js merges them)
+  const root=g.scene;root.updateMatrixWorld(true);const geo={boundingBox:new THREE.Box3()},grp=new THREE.Group();let nv=0;
+  root.traverse(o=>{if(!o.isMesh)return;const gg=o.geometry.clone();gg.applyMatrix4(o.matrixWorld);gg.computeBoundingBox();geo.boundingBox.union(gg.boundingBox);nv+=gg.attributes.position.count;
+    const mt=o.material.clone();mt.skinning=false;grp.add(new THREE.Mesh(gg,mt))});
+  const b=geo.boundingBox.clone(),s=1/(b.max.y-b.min.y);
+  grp.scale.setScalar(s);grp.position.set(-(b.min.x+b.max.x)/2*s,-b.min.y*s-.5,-(b.min.z+b.max.z)/2*s);S.add(grp);
+  geo.boundingBox.min.set((b.min.x-b.max.x)/2*s,-.5,(b.min.z-b.max.z)/2*s);geo.boundingBox.max.set((b.max.x-b.min.x)/2*s,.5,(b.max.z-b.min.z)/2*s);geo.attributes={position:{count:nv}};
   const half=W/2,o=document.getElementById('o');o.width=W;o.height=H;const x=o.getContext('2d');x.font='11px monospace';
   const views=[[new THREE.Vector3(0,0,5),0],[new THREE.Vector3(5,0,0),half]];
   views.forEach(([p,vx])=>{const cam=new THREE.OrthographicCamera(x0,x1,y1,y0,.1,20);cam.position.copy(p);cam.lookAt(0,0,0);

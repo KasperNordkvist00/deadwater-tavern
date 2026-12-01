@@ -24,6 +24,13 @@ const RIG_SPECS={
       hipN:[-.07,-.26,0],knN:[-.08,-.34,-.2],anN:[-.09,-.29,-.37],toN:[-.1,-.32,-.39]},
     palm:'down',r:{torso:.15,head:.07,neck:.045,arm:.05,hand:.05,leg:.02,foot:.02},armMargin:.03,grow:.09,
     force:[{box:[.13,.05,-.07,.33,.22,.12],bone:'chest'},{box:[-.33,.05,-.07,-.13,.22,.12],bone:'chest'}],hat:{p:[0,.44,-.012],w:.068}},
+  // a round chef with no legs and free-floating hands: thin invisible arms carry the hands, nothing else follows them
+  pug:{url:'models/pug.glb',height:1.35,
+    pts:{hips:[0,-.42,.05],spine:[0,-.33,.05],chest:[0,-.22,.05],neck:[0,-.13,.04],head:[0,0,.035],top:[0,.14,.03],
+      shP:[.2,-.2,.06],elP:[.25,-.23,.07],wrP:[.3,-.24,.07],tipP:[.3,-.39,.08],
+      hipP:[.1,-.46,.05],knP:[.1,-.48,.15],anP:[.1,-.5,.15],toP:[.1,-.5,.2]},
+    palm:'in',r:{torso:.2,head:.18,neck:.15,arm:.003,hand:.04,leg:.001,foot:.001},armMargin:.005,grow:.1,
+    hatPart:.09,hat:{p:[0,.17,.02],w:.18}},
   robot:{url:'models/robot.glb',height:1.3,
     pts:{hips:[0,-.24,0],spine:[0,-.1,0],chest:[0,.08,0],neck:[0,.22,0],head:[0,.3,0],top:[0,.5,0],
       shP:[.17,.115,0],elP:[.335,.115,0],wrP:[.48,.115,0],tipP:[.505,.115,0],
@@ -37,9 +44,12 @@ function rigLoad(id){
     L.load(spec.url,g=>{try{RIG.protos[id]=spec.pts?rigPrepare2(g.scene,spec):rigPrepare(g.scene,spec);res(RIG.protos[id])}catch(e){rej(e)}},undefined,rej);
   });
 }
+const RIG_HIDDEN=new THREE.MeshBasicMaterial({visible:false,skinning:true});
 const ramp=(a,b,x)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
 function rigMaterial(src){
-  const m=src.material.clone();m.metalness=0;m.roughness=.72;m.envMapIntensity=.35;m.skinning=true;m.metalnessMap=null;m.roughnessMap=null;
+  // the merged geometry has one UV set; an occlusion map would read a missing second set and paint the part black
+  // likewise a normal map: three.js r128 derives tangents on the fly, which fails on these skinned meshes (black)
+  const m=src.material.clone();m.vertexColors=false;m.aoMap=null;m.lightMap=null;m.normalMap=null;m.metalness=0;m.roughness=.72;m.envMapIntensity=.35;m.skinning=true;m.metalnessMap=null;m.roughnessMap=null;
   if(m.map)m.map.encoding=THREE.sRGBEncoding;return m;
 }
 function rigPrepare(sceneRoot,spec){
@@ -98,12 +108,28 @@ const B2_PARENT={spine:'hips',chest:'spine',neck:'chest',head:'neck',upperP:'che
 const ADJ=B2.map(()=>new Set());
 for(const[k,p]of Object.entries(B2_PARENT)){const a=B2.indexOf(k),b=B2.indexOf(p);ADJ[a].add(b);ADJ[b].add(a)}
 function rigPrepare2(sceneRoot,spec){
-  let src=null;sceneRoot.traverse(o=>{if(o.isMesh&&!src)src=o});if(!src)throw new Error('no mesh');
-  sceneRoot.updateMatrixWorld(true);
-  const geo=src.geometry.clone();geo.applyMatrix4(src.matrixWorld);geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight');
+  // every mesh of the model joined into one geometry, one group (and material) per mesh
+  sceneRoot.updateMatrixWorld(true);const parts=[];sceneRoot.traverse(o=>{if(o.isMesh)parts.push(o)});if(!parts.length)throw new Error('no mesh');
+  const PA=[],NA=[],UA=[],IA=[],groups=[],mats=[];let base=0;
+  for(const o of parts){const g=o.geometry.index?o.geometry:o.geometry.toNonIndexed();
+    const ps=g.attributes.position,cnt=ps.count;if(!g.attributes.normal)g.computeVertexNormals();
+    const MW=o.matrixWorld,NM=new THREE.Matrix3().getNormalMatrix(MW),tv=new THREE.Vector3();
+    // read through the attribute (not .array) so interleaved data works, and undo quantisation by hand:
+    // this three.js version returns the raw integers of a normalised attribute
+    const nm=g.attributes.normal,uv=g.attributes.uv;
+    const den=a=>{if(!a||!a.normalized)return 1;const t=(a.array||a.data.array).constructor;return t===Int8Array?127:t===Uint8Array?255:t===Int16Array?32767:t===Uint16Array?65535:1};
+    const kp=den(ps),kn=den(nm),ku=den(uv);
+    for(let i=0;i<cnt;i++){tv.set(ps.getX(i)/kp,ps.getY(i)/kp,ps.getZ(i)/kp).applyMatrix4(MW);PA.push(tv.x,tv.y,tv.z);
+      tv.set(nm.getX(i)/kn,nm.getY(i)/kn,nm.getZ(i)/kn).applyMatrix3(NM).normalize();NA.push(tv.x,tv.y,tv.z);UA.push(uv?uv.getX(i)/ku:0,uv?uv.getY(i)/ku:0)}
+    const ix=g.index?g.index.array:Array.from({length:cnt},(_,i)=>i),start=IA.length;for(let i=0;i<ix.length;i++)IA.push(ix[i]+base);
+    groups.push({start,count:ix.length,materialIndex:mats.length});mats.push(o.material);base+=cnt}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(PA,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(NA,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(UA,2));geo.setIndex(IA);
   // normalise: 1 unit tall, feet at y=-0.5, box centred on x and z
   geo.computeBoundingBox();const bb=geo.boundingBox,k=1/(bb.max.y-bb.min.y);
   geo.translate(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);geo.scale(k,k,k);geo.translate(0,-.5,0);
+  // spec.hatPart: the model's own hat is the part lying wholly above this height; it can be taken off for a shop hat
+  let hatPart=-1;if(spec.hatPart!=null){const vp=geo.attributes.position;groups.forEach((gr,gi)=>{let lo=1e9;for(let i=gr.start;i<gr.start+gr.count;i++)lo=Math.min(lo,vp.getY(IA[i]));if(lo>spec.hatPart)hatPart=gi})}
   const P=rigPoints(spec),SEG=rigSegments(spec),r=spec.r||{};
   const R={torso:r.torso||.1,head:r.head||.08,neck:r.neck||(r.head||.08)*.6,arm:r.arm||.035,hand:r.hand||(r.arm||.035)*.9,leg:r.leg||.05,foot:r.foot||(r.leg||.05)*.8};
   const segs=B2.map(b=>{const[a,c,t]=SEG[b];return{a:P[a],d:new THREE.Vector3().subVectors(P[c],P[a]),r:R[t]}});
@@ -142,12 +168,14 @@ function rigPrepare2(sceneRoot,spec){
   geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(SI,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(SW,4));
   // Scanned or generated models are often one closed surface, so a hand that touched the hip is joined to it.
   // Triangles that tie an arm to a part it is not attached to would stretch into sheets; leave them out.
-  if(geo.index){const I=geo.index.array,keep=[],side=b=>/P$/.test(B2[b])?'P':/N$/.test(B2[b])?'N':'';
+  {const I=geo.index.array,keep=[],side=b=>/P$/.test(B2[b])?'P':/N$/.test(B2[b])?'N':'';
     const ok=(a,b)=>a===b||ADJ[a].has(b)||!(ARM[a]||ARM[b])||ARM[a]&&ARM[b]&&side(a)===side(b);
-    for(let t=0;t<I.length;t+=3){const a=SI[I[t]*4],b=SI[I[t+1]*4],c2=SI[I[t+2]*4];if(ok(a,b)&&ok(b,c2)&&ok(a,c2))keep.push(I[t],I[t+1],I[t+2])}
+    geo.clearGroups();
+    groups.forEach(gr=>{const start=keep.length;for(let t=gr.start;t<gr.start+gr.count;t+=3){const a=SI[I[t]*4],b=SI[I[t+1]*4],c2=SI[I[t+2]*4];if(ok(a,b)&&ok(b,c2)&&ok(a,c2))keep.push(I[t],I[t+1],I[t+2])}
+      geo.addGroup(start,keep.length-start,gr.materialIndex)});
     geo.setIndex(keep)}
-  if(!geo.attributes.normal)geo.computeVertexNormals();geo.computeBoundingSphere();
-  return{geo,mat:rigMaterial(src),B:B2,P,spec,v2:true};
+  geo.computeBoundingSphere();
+  return{geo,mat:mats.map(m=>rigMaterial({material:m})),hatPart,B:B2,P,spec,v2:true};
 }
 function rigBones(P){
   const J=P.J,mk=(name,x,y,z)=>{const b=new THREE.Bone();b.name=name;b.position.set(x,y,z);return b},bones={};
@@ -180,7 +208,9 @@ function buildRigChar(sp){
   const rr=new THREE.Group();rr.scale.setScalar(S);c.root.add(rr);c.rigRoot=rr;
   if(P.v2)rr.position.set(0,.56-P.P.hips.y*S,-.07-P.P.hips.z*S);else rr.position.set(0,.56-P.J.hips*S,-.07);
   const{bones,list}=rigBones(P);rr.add(bones.hips);rr.updateMatrixWorld(true);
-  const mesh=new THREE.SkinnedMesh(P.geo,P.mat);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;rr.add(mesh);
+  // a model's own hat (spec.hatPart) shows only while it wears its own ('own'); bare head or a shop hat hides it
+  let mats=P.mat;if(P.hatPart>=0&&sp.hat!=='own'){mats=P.mat.slice();mats[P.hatPart]=RIG_HIDDEN}
+  const mesh=new THREE.SkinnedMesh(P.geo,mats);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;rr.add(mesh);
   const sk=new THREE.Skeleton(list);mesh.bind(sk);c.bones=bones;c.mesh=mesh;
   if(P.v2){
     // sit: thighs forward and a little down, shins down, feet as they were

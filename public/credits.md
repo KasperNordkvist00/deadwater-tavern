@@ -7,6 +7,7 @@
 | Scarlet the Witch (`models/witch.glb`) | [Witch Red Clothed](https://sketchfab.com/Matics_0456) | MATICS 0456 | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Cluck the Chicken (`models/chick.glb`) | [Chick stylized character](https://sketchfab.com/Bompahawk) (the chicken only; pedestal, frog and fireball removed) | Stalpaert Arne | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Rusty the Robot (`models/robot.glb`) | [R.E.P.O "Realistic" Character](https://sketchfab.com/TijmenZwaneveld) | Tijmen Zwaneveld | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
+| Biscuit the Pug (`models/pug.glb`) | [Overcooked! - Pug Character](https://sketchfab.com/morepolys) (fan model of a character from Overcooked!) | morepolys | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Alchemist's topper (`models/hat_alchemist.glb`) | [Hat](https://sketchfab.com/siesta) | Siesta | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
 | Curly witch hat (`models/hat_witch.glb`) | [Curly Witch Hat](https://sketchfab.com/RamihrdusModels) | Björn | [CC BY-NC-ND 4.0](http://creativecommons.org/licenses/by-nc-nd/4.0/): unmodified, non-commercial use only |
 | Silk topper (`models/hat_silktop.glb`) | [Top hat](https://sketchfab.com/Professor_E12) | photon (that one larry) | [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) |
