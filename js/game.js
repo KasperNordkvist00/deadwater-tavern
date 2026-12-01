@@ -11,6 +11,19 @@ const GUN_HOME=SEAT.map((s,i)=>{const o=new THREE.Object3D();o.position.set(s[0]
   const x=i?.34:-.34,p=o.localToWorld(new THREE.Vector3(x,TABLE_Y+.016,.66)),t=o.localToWorld(new THREE.Vector3(x*.2,TABLE_Y+.016,.8));
   const d=new THREE.Object3D();d.position.copy(p);d.lookAt(t);d.rotateZ(Math.PI/2);return{p,q:d.quaternion.clone()}});
 GUN.forEach((g,i)=>{g.position.copy(GUN_HOME[i].p);g.quaternion.copy(GUN_HOME[i].q)});
+// whose turn it is: a warm spotlight falls on them and a ring glows on the table in front of them
+const turnSpot=new THREE.SpotLight(0xffd59a,0,5,.36,.6,1.1);turnSpot.position.set(0,3.1,0);scene.add(turnSpot,turnSpot.target);
+const turnRing=new THREE.Mesh(new THREE.RingGeometry(.16,.2,56),new THREE.MeshBasicMaterial({color:0xffc15a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+turnRing.rotation.x=-Math.PI/2;turnRing.position.y=TABLE_Y+.004;turnRing.renderOrder=2;scene.add(turnRing);
+function turnUpdate(t,dt){
+  const l=S.turn,on=mode!=='select'&&l!=null&&!!P[l]&&P[l].alive&&!(S.danger>.2)&&S.focus!=='pile'&&!S.counting,k=1-Math.exp(-dt*6);
+  turnSpot.intensity+=((on?2.4:0)-turnSpot.intensity)*k;
+  turnRing.material.opacity+=((on?.45+.25*Math.sin(t*4):0)-turnRing.material.opacity)*k;
+  if(l!=null&&SEAT[l]){const s=SEAT[l],d=Math.hypot(s[0],s[1]),r=(TABLE_R-.2)/d;
+    turnRing.position.x+=(s[0]*r-turnRing.position.x)*k*1.5;turnRing.position.z+=(s[1]*r-turnRing.position.z)*k*1.5;
+    turnSpot.position.x+=(s[0]*.55-turnSpot.position.x)*k*1.5;turnSpot.position.z+=(s[1]*.55-turnSpot.position.z)*k*1.5;
+    turnSpot.target.position.set(s[0],1.05,s[1]);turnSpot.target.updateMatrixWorld()}
+}
 // the table card floats over the middle of the table and slowly turns, its face on both sides
 const tableCard=cardMesh('king');tableCard.scale.setScalar(1.6);tableCard.position.set(0,TABLE_Y+.2,0);tableCard.visible=false;scene.add(tableCard);
 const DECK_POS=new THREE.Vector3(.2,TABLE_Y+.002,-.05);
@@ -110,7 +123,7 @@ function backToSelect(){
   engStop();if(NET.table&&NET.role==='host')netSet({st:null});
   Q=[];mode='select';$('ov').hidden=true;$('hud').hidden=true;$('select').hidden=false;$('hud').classList.remove('spect');
   for(let i=0;i<4;i++){if(C[i]){scene.remove(C[i].root);C[i]=null}GUN[i].visible=true}
-  clearPile();diceClear();tableCard.visible=false;deck.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
+  DECOR.rotation.y=0;clearPile();diceClear();tableCard.visible=false;deck.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
   stopBeats();hideTrigger();setTension(false);grade.uniforms.fade.value=0;S={pile:[]};P=[null,null,null,null];musicDuck(false);
   panel(NET.table?'lobby':'pickCard');showPick(pick);renderLobby();
 }
@@ -186,6 +199,8 @@ const HANDLERS={
     N=ss.length;POS=LAYOUTS[N];
     if(ENG.on){mySeat=ENG.local;seated=true}else{const k=ss.findIndex(s=>s.p&&s.p===PID);seated=k>=0;mySeat=seated?k:0}
     cast=[null,null,null,null];P=[null,null,null,null];
+    // turn the tavern so you see it from the chair you really sit in
+    {const a=SEAT[POS[mySeat]];DECOR.rotation.y=seated?-Math.atan2(a[0],a[1]):0}
     for(let g=0;g<N;g++){const l=li(g),s=ss[g];cast[l]=dressed(spInfo(validSp(s.s)),s.x&&typeof s.x==='object'?s.x:null);P[l]={name:cleanText(s.n)||'Sailor',alive:true,count:0,pulls:0,bubble:'',bubbleT:0,hand:[],ai:!!s.k,away:false}}
     for(let l=0;l<4;l++){if(C[l]){scene.remove(C[l].root);C[l]=null}GUN[l].visible=!!P[l];
       if(P[l]&&(l>0||!seated)){C[l]=buildChar(cast[l]);placeChar(C[l],SEAT[l]);C[l].gun=GUN[l]}}
@@ -496,8 +511,9 @@ function tagsUpdate(now){
     t.querySelector('.info').textContent=!p.alive?'out':p.away?'reconnecting…':S.mode==='dice'?`${p.count} dice · ${dots(p.pulls)}`:`${p.count} card${p.count===1?'':'s'} · ${dots(p.pulls)}`;
     const lb=t.querySelector('.lbid'),bk=S.mode==='dice'&&p.alive&&p.bid?p.bid.q+'x'+p.bid.f:'';if(lb.dataset.k!==bk){lb.dataset.k=bk;lb.innerHTML=bk?`<span class="bidchip new">${p.bid.q} \u00d7 ${dieSvg(p.bid.f,20)}</span>`:''}
     const b=t.querySelector('.bub'),txt=p.alive&&p.bubble&&now<p.bubbleT?p.bubble:'';if(b.textContent!==txt)b.textContent=txt;
-    b.classList.toggle('liar',/Liar|Lies/.test(txt));t.classList.toggle('turn',p.alive&&S.focus===l);t.classList.toggle('dead',!p.alive);
+    b.classList.toggle('liar',/Liar|Lies/.test(txt));t.classList.toggle('turn',p.alive&&S.turn===l&&S.focus!=='pile');t.classList.toggle('dead',!p.alive);
   }
+  $('meWrap').classList.toggle('turn',mode==='seat'&&S.turn===0&&!!P[0]&&P[0].alive&&S.focus!=='pile');
   const tl=S.turnEnd?Math.max(0,Math.ceil((S.turnEnd-now)/1000)):0;$('timer').hidden=!tl;if(tl)$('timer').textContent=`${tl}s`;
 }
 
@@ -565,6 +581,7 @@ function frame(now){
   // keep it smooth: lower the render resolution a step if frames stay slow
   slowT=dt>.026?slowT+dt:Math.max(0,slowT-dt*.5);if(slowT>2&&pr>1){pr=Math.max(1,pr-.25);R.setPixelRatio(pr);composer.setPixelRatio&&composer.setPixelRatio(pr);fit();slowT=0}
   runAnims(now);sceneUpdate(t,dt);
+  turnUpdate(t,dt);
   if(tableCard.visible){tableCard.rotation.set(0,t*.8,0);tableCard.position.y=TABLE_Y+.2+Math.sin(t*1.4)*.012}cameraUpdate(t,dt,now);
   for(let l=0;l<4;l++){const c=C[l];if(!c)continue;const f=S.focus;let tp;
     if(f==='pile'||f===l)tp=tv.set(0,TABLE_Y,.15);else if(typeof f==='number'&&C[f])tp=headPos(C[f],tv);else tp=tv.copy(cam.position);

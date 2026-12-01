@@ -111,7 +111,10 @@ function engEmoteReact(g,k){
 async function engRun(seats,opt){
   engStop();const run=ENG.run;
   Object.assign(ENG,{on:true,online:!!(opt&&opt.online),stake:(opt&&opt.stake)|0,mode:MODES[opt&&opt.mode]?opt.mode:'classic',local:0,gid:Math.random().toString(36).slice(2,8),log:[],ev:0,hv:0,sealed:{},round:0,last:null,claimed:0,trust:0,wait:null});
+  // everyone sits at a random place around the table (and so the turn order is random too)
+  seats=seats.slice();for(let k=seats.length-1;k>0;k--){const j=rnd(k+1);[seats[k],seats[j]]=[seats[j],seats[k]]}
   ENG.seats=seats.map(s=>Object.assign({},s,{alive:true,hand:[],pulls:0,bullet:1+rnd(6),away:false}));
+  ENG.local=Math.max(0,ENG.seats.findIndex(s=>s.kind==='human'));
   const n=ENG.seats.length,live=()=>run===ENG.run,alive=()=>ENG.seats.filter(s=>s.alive);
   engEmit({t:'start'});await sleep(2000);if(!live())return;
   let starter=rnd(n);

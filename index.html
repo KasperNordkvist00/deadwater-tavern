@@ -57,7 +57,9 @@ h1{font:400 clamp(24px,3.6vw,34px)/1 'Pirata One',serif;margin:0;color:var(--bra
 .tag b{font-size:14px;color:var(--ink);margin-right:5px}
 .tag small{font-size:11px;color:#8c7f68}
 .tag .info{display:block}
-.tag.turn{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.tag.turn{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass),0 0 18px 4px #ffb13b88;background:#3a2412;animation:tglow 1.2s ease-in-out infinite alternate}
+@keyframes tglow{from{box-shadow:0 0 0 2px var(--brass),0 0 8px 2px #ffb13b55}to{box-shadow:0 0 0 2px var(--brass),0 0 22px 6px #ffb13baa}}
+.me.turn{box-shadow:0 0 0 2px var(--brass),0 0 18px 4px #ffb13b88}
 .tag.dead{opacity:.45}
 .tag[data-edge=l]::before,.tag[data-edge=r]::after{position:absolute;top:50%;transform:translateY(-50%);color:var(--brass);font-size:22px;font-weight:800}
 .tag[data-edge=l]::before{content:'‹';left:-16px}.tag[data-edge=r]::after{content:'›';right:-16px}
@@ -359,6 +361,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 <script src="js/net.js?v=261201.1528"></script>
 <script src="js/engine.js?v=261201.1528"></script>
 <script src="js/wallet.js?v=261201.1528"></script>
+<script src="js/tavern.js"></script>
 <script src="js/game.js?v=261201.1528"></script>
 <script src="js/dice.js?v=261201.1528"></script>
 

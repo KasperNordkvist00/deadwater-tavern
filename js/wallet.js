@@ -177,12 +177,15 @@ async function cloudLoad(){
 /* ---------- easter egg: the leaderboard as a weathered "Wanted" board on the tavern's back wall ---------- */
 const WALL_BOARD=(()=>{
   const c=document.createElement('canvas');c.width=512;c.height=640;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
-  const g=new THREE.Group();g.position.set(-3.15,1.95,-4.86);
+  const g=new THREE.Group();g.position.set(-2.95,2.05,-4.86);g.scale.setScalar(1.3);
   const frame=new THREE.Mesh(new THREE.BoxGeometry(1.12,1.38,.05),MAT.wood);frame.position.z=-.02;g.add(frame);
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.25),M('#ffffff',{map:tex,roughness:.9,emissive:new THREE.Color('#ffffff'),emissiveMap:tex,emissiveIntensity:.22}));face.position.z=.006;g.add(face);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.0,1.25),M('#ffffff',{map:tex,roughness:.9,emissive:new THREE.Color('#ffffff'),emissiveMap:tex,emissiveIntensity:.6}));face.position.z=.006;g.add(face);
   for(const x of[-.46,.46])for(const y of[-.58,.58]){const n=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),MAT.brass);n.position.set(x,y,.01);g.add(n)}
-  const lamp=new THREE.PointLight(0xffb066,.5,2.4,2);lamp.position.set(0,.9,.5);g.add(lamp);
-  scene.add(g);
+  // no real light here (lights are costly); the board's own glow keeps it readable
+  // a little brass lamp on an arm above the board
+  g.add(box(.03,.03,.32,MAT.iron,0,.78,.16));{const sh=new THREE.Mesh(new THREE.ConeGeometry(.09,.1,16,1,true),M('#3d4a2c',{metalness:.6,roughness:.4,side:THREE.DoubleSide}));sh.position.set(0,.74,.32);g.add(sh);
+    const bl=new THREE.Mesh(new THREE.SphereGeometry(.03,10,8),new THREE.MeshBasicMaterial({color:0xffe0a0}));bl.position.set(0,.7,.32);g.add(bl)}
+  DECOR.add(g);
   let rows=null;
   function draw(){const x=c.getContext('2d'),w=c.width,h=c.height;
     // old paper on planks
@@ -204,5 +207,5 @@ const WALL_BOARD=(()=>{
     tex.needsUpdate=true}
   async function load(){try{const d=await topScores();rows=Array.isArray(d.top)?d.top:[]}catch(e){if(!rows)rows=[]}draw()}
   draw();(document.fonts?document.fonts.ready:Promise.resolve()).then(load);setInterval(()=>{if(!document.hidden)load()},90000);
-  return{load};
+  return{load,group:g};
 })();
