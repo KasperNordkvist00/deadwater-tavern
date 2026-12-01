@@ -54,7 +54,7 @@ function backColorsFor(key){const id=key==='back'?WALLET.equip.back:key;return(s
 const STAKES=[0,10,25,50,100,250];
 let stake=0,gameMode='classic';
 function renderModes(){const box=$('modes');if(!box)return;box.innerHTML='';
-  [['classic',"Liar's Deck"],['kraken',"Kraken's Deck"],['dice',"Liar's Dice \u00b7 soon"]].forEach(([id,name])=>{const b=document.createElement('button');b.className='chipbtn mode'+(id===gameMode?' on':'');b.textContent=name;b.disabled=id==='dice';
+  [['classic',"Liar's Deck"],['kraken',"Kraken's Deck"],['dice',"Liar's Dice"]].forEach(([id,name])=>{const b=document.createElement('button');b.className='chipbtn mode'+(id===gameMode?' on':'');b.textContent=name;
     b.onclick=()=>{audio();sCard();gameMode=id;renderModes();if(NET.table&&NET.role==='host')netSet({gm:gameMode})};box.append(b)})}
 function renderCoins(){document.querySelectorAll('.coins').forEach(e=>e.textContent=WALLET.coins);renderStakes();renderModes()}
 function renderStakes(){
@@ -64,7 +64,7 @@ function renderStakes(){
   if(stake>WALLET.coins){stake=0;renderStakes()}
 }
 function payStake(v){if(v<=0)return 0;const p=Math.min(v,WALLET.coins);WALLET.coins-=p;saveWallet();return p}
-function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.coins+=pot+15}else WALLET.coins+=5;saveWallet();submitScore();
+function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.coins+=pot+15}else WALLET.coins+=5;saveWallet();submitScore();cloudSave(true);
   return won?`+${pot+15} coins`:`+5 coins for playing${paid?` (stake of ${paid} lost)`:''}`}
 
 /* ---------- shop ---------- */
@@ -131,7 +131,38 @@ async function openBoard(){
   $('board').hidden=false;$('boardName').value=WALLET.name||'';$('boardList').innerHTML='<li class="muted">Loading…</li>';
   try{const r=await fetch('/api/leaderboard',{cache:'no-store'});const d=await r.json();const L=$('boardList');L.innerHTML='';
     (d.top||[]).forEach((e,k)=>{const li=document.createElement('li');if(e.pid===PID)li.className='me';
-      const n=document.createElement('span');n.textContent=`${k+1}. ${cleanText(e.name,16)}`;const c=document.createElement('b');c.textContent=`${e.coins|0} coins · ${e.wins|0} wins`;li.append(n,c);L.append(li)});
+      const n=document.createElement('span');n.textContent=`${k+1}. ${cleanText(e.name,16)}`;const c=document.createElement('b');const g=e.games|0;c.textContent=`${e.wins|0} wins · ${g} games${g?` · ${Math.round((e.wins|0)/g*100)}%`:''}`;li.append(n,c);L.append(li)});
     if(!(d.top||[]).length)L.innerHTML='<li class="muted">No sailors on the board yet. Win a game and be the first.</li>'}
   catch(e){$('boardList').innerHTML='<li class="muted">The leaderboard is not reachable right now.</li>'}
+}
+
+/* ---------- profile: save to the cloud, load with a code ---------- */
+function openProfile(){$('profile').hidden=false;renderProfile()}
+function renderProfile(){
+  const w=WALLET,g=w.games|0;$('pfName').value=w.name||'';
+  $('pfStats').innerHTML='';[[`${w.wins|0}`,'wins'],[`${g}`,'games'],[g?`${Math.round((w.wins|0)/g*100)}%`:'—','win rate'],[`${w.coins|0}`,'coins'],[`${w.owned.length}`,'items']].forEach(([v,l])=>{
+    const d=document.createElement('div');const b=document.createElement('b');b.textContent=v;const s=document.createElement('span');s.textContent=l;d.append(b,s);$('pfStats').append(d)});
+  $('pfCode').textContent=w.code||'Not saved yet';
+  $('pfSave').textContent=w.code?'Save now':'Save my profile';
+}
+async function cloudSave(quiet){
+  if(quiet&&!WALLET.code)return;
+  const data=Object.assign({},WALLET);delete data.code;
+  try{const r=await fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:WALLET.code||'',pid:PID,data})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'save failed');WALLET.code=d.code;saveWallet();if(!quiet)$('pfMsg').textContent='Saved. Keep your code to load this profile on another device.'}
+  catch(e){if(!quiet)$('pfMsg').textContent=`Could not save: ${e.message}`}
+  if(!$('profile').hidden)renderProfile();
+}
+async function cloudLoad(){
+  const code=String($('pfLoad').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==12){$('pfMsg').textContent='A profile code has 12 letters and numbers.';return}
+  $('pfMsg').textContent='Loading…';
+  try{const r=await fetch('/api/profile?code='+code,{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'not found');
+    const data=d.data&&typeof d.data==='object'?d.data:{};
+    const keep={coins:Math.max(0,data.coins|0),wins:Math.max(0,data.wins|0),games:Math.max(0,data.games|0),name:cleanText(data.name||'',16),
+      owned:Array.isArray(data.owned)?data.owned.filter(id=>shopItem(id)):[],equip:data.equip&&typeof data.equip==='object'?data.equip:{},code:d.code};
+    Object.assign(WALLET,keep);['coat:default','hat:default','hat:none','back:classic','gun:steel'].forEach(id=>{if(!WALLET.owned.includes(id))WALLET.owned.push(id)});
+    for(const k of['coat','hat','back','gun'])if(!WALLET.owned.includes(WALLET.equip[k]))WALLET.equip[k]=k==='coat'?'coat:default':k==='hat'?'hat:default':k==='back'?'back:classic':'gun:steel';
+    saveWallet();try{localStorage.setItem('dt-pid',String(d.pid||'').replace(/[^a-z0-9]/g,'').slice(0,16)||PID)}catch(e){}
+    $('pfMsg').textContent='Profile loaded. Reloading the tavern…';setTimeout(()=>location.reload(),900)}
+  catch(e){$('pfMsg').textContent=`Could not load: ${e.message}`}
 }

@@ -16,8 +16,8 @@ const ENG={on:false,online:false,gid:'',seats:[],local:0,round:0,table:null,last
 const spInfo=sp=>ROSTER.find(r=>r.id===sp)||ROSTER[0];
 const eTrue=c=>c===ENG.table||c==='joker';
 const pickLine=a=>a[rnd(a.length)];
-const CODE={jack:'j',queen:'q',king:'k',ace:'a',joker:'x',kraken:'z'},DECODE={j:'jack',q:'queen',k:'king',a:'ace',x:'joker',z:'kraken'};
-const MODES={classic:"Liar's Deck",kraken:"Kraken's Deck"};
+const CODE={jack:'j',queen:'q',king:'k',ace:'a',joker:'x',kraken:'z',1:'1',2:'2',3:'3',4:'4',5:'5',6:'6'},DECODE={j:'jack',q:'queen',k:'king',a:'ace',x:'joker',z:'kraken',1:'1',2:'2',3:'3',4:'4',5:'5',6:'6'};
+const MODES={classic:"Liar's Deck",kraken:"Kraken's Deck",dice:"Liar's Dice"};
 const TURN_MS=40000,AWAY_TURN_MS=12000,TRIGGER_MS=15000;
 function pubSeats(){return ENG.seats.map(s=>({p:s.pid||null,n:s.name,s:s.sp,a:s.alive?1:0,c:s.hand.length,u:s.pulls,k:s.kind==='ai'?1:0,w:s.away?1:0,x:s.cos||null}))}
 let pubT=null;
@@ -49,6 +49,7 @@ function engSeatPresence(s,here){
 
 /* ---------- bots ---------- */
 function aiDecide(i,must){
+  if(ENG.mode==='dice')return aiDice(i);
   const s=ENG.seats[i],t=spInfo(s.sp).trait,h=s.hand,n=ENG.seats.length;
   if(ENG.last&&ENG.last.by!==i){
     if(must)return{type:'call'};
@@ -68,6 +69,7 @@ function aiDecide(i,must){
 function autoAction(i,must){
   // a human who ran out of time: play one card, or call if forced
   const s=ENG.seats[i];
+  if(ENG.mode==='dice')return ENG.bid?{type:'call'}:{type:'bid',q:1,f:+(s.hand[0]||2)>1?+s.hand[0]:2};
   if(must&&ENG.last&&ENG.last.by!==i)return{type:'call'};
   if(s.hand.length)return{type:'play',ix:[0]};
   return{type:'call'};
@@ -85,6 +87,7 @@ function waitTrigger(i){
 function engineIntent(seat,act){
   const w=ENG.wait;if(!w||w.seat!==seat||!act)return false;const s=ENG.seats[seat];
   if(w.type==='trigger'){if(act.type!=='trigger')return false;ENG.wait=null;w.res();return true}
+  if(act.type==='bid'&&ENG.mode==='dice'){const q=act.q|0,f=act.f|0;if(!bidOk(q,f))return false;ENG.wait=null;w.res({type:'bid',q,f});return true}
   if(act.type==='call'){if(!ENG.last||ENG.last.by===seat)return false;ENG.wait=null;w.res({type:'call'});return true}
   if(act.type==='play'&&!w.must){
     const ix=Array.isArray(act.idxs)?[...new Set(act.idxs)].filter(k=>Number.isInteger(k)&&k>=0&&k<s.hand.length):[];
@@ -97,7 +100,7 @@ function engEmoteReact(g,k){
   if(!ENG.on||!EMOTES[k])return;const type=EMOTES[k][1];if(type==='trust')ENG.trust+=.06;
   setTimeout(()=>{
     if(!ENG.on)return;const ais=ENG.seats.map((s,i)=>i).filter(i=>i!==g&&ENG.seats[i].kind==='ai'&&ENG.seats[i].alive);if(!ais.length)return;
-    if(type==='bluff'&&ENG.last&&ENG.last.by!==g&&ENG.seats[ENG.last.by].kind==='ai'&&ENG.seats[ENG.last.by].alive){
+    if(type==='bluff'&&ENG.mode!=='dice'&&ENG.last&&ENG.last.by!==g&&ENG.seats[ENG.last.by].kind==='ai'&&ENG.seats[ENG.last.by].alive){
       const b=ENG.last.by,lie=ENG.last.cards.some(c=>!eTrue(c));engEmit({t:'say',s:b,x:pickLine(LINES.bluff),md:'angry',tl:(lie?Math.random()<.55:Math.random()<.15)?1:0});return}
     if(Math.random()<.6){const i=ais[rnd(ais.length)];engEmit({t:'say',s:i,x:pickLine(LINES[type]),lg:type==='laugh'?1:0})}
   },700);
@@ -112,6 +115,7 @@ async function engRun(seats,opt){
   engEmit({t:'start'});await sleep(2000);if(!live())return;
   let starter=rnd(n);
   while(alive().length>1){
+    if(ENG.mode==='dice'){const r=await diceRound(starter,run);if(r==null)return;starter=r;continue}
     const deck=[];RANKS.forEach(r=>{for(let k=0;k<6;k++)deck.push(r)});if(ENG.mode==='kraken')deck.push('joker','kraken');else deck.push('joker','joker');
     for(let k=deck.length-1;k>0;k--){const j=rnd(k+1);[deck[k],deck[j]]=[deck[j],deck[k]]}
     ENG.seats.forEach(s=>{s.hand=s.alive?deck.splice(0,5):[]});
@@ -154,3 +158,59 @@ async function engRun(seats,opt){
   ENG.wait=null;engEmit({t:'over',w:ENG.seats.indexOf(alive()[0])});
 }
 const DEAL_GAP=95;
+
+/* ---------- Liar's Dice ---------- */
+// Everyone rolls five dice under a cup. Bids name a quantity and a face (2-6) across ALL dice on the
+// table; ones are wild. Each bid must raise the quantity, or keep it and raise the face. Instead of
+// bidding you can call Liar on the last bid: the cups come up, and whoever was wrong takes the revolver.
+const diceTotal=()=>ENG.seats.reduce((a,s)=>a+(s.alive?s.hand.length:0),0);
+function bidOk(q,f){if(!Number.isInteger(q)||!Number.isInteger(f)||f<2||f>6||q<1||q>diceTotal())return false;
+  const b=ENG.bid;return !b||q>b.q||(q===b.q&&f>b.f)}
+const countFace=(dice,f)=>dice.filter(d=>+d===f||+d===1).length;
+function aiDice(i){
+  const s=ENG.seats[i],t=spInfo(s.sp).trait,b=ENG.bid,D=diceTotal(),other=D-s.hand.length;
+  const expect=f=>countFace(s.hand,f)+other/3;
+  if(b){const need=b.q-countFace(s.hand,b.f);
+    // how likely is the bid? compare what is needed from the other cups with what they should hold
+    const room=need-other/3,p=room<=0?.04:Math.min(.95,.18+room*.28+t.sus);
+    if(need>other||Math.random()<p)return{type:'call'}}
+  // raise on the face this bot holds most of; now and then bluff on another face
+  let best=2;for(let f=3;f<=6;f++)if(expect(f)>expect(best)||(expect(f)===expect(best)&&Math.random()<.4))best=f;
+  if(Math.random()<t.bluff*.35)best=2+rnd(5);
+  let q,f=best;
+  if(!b)q=Math.max(1,Math.round(expect(best)-.6-Math.random()));
+  else{q=f>b.f?b.q:b.q+1;if(q>Math.floor(expect(f)+1.2)&&b.f<6&&Math.random()<.5){f=6;q=b.q;if(!(q===b.q&&f>b.f))q=b.q+1}}
+  if(!bidOk(q,f)){q=b?b.q+1:1;f=best}
+  if(!bidOk(q,f))return{type:'call'};
+  return{type:'bid',q,f};
+}
+async function diceRound(starter,run){
+  const live=()=>run===ENG.run,alive=()=>ENG.seats.filter(s=>s.alive);
+  ENG.seats.forEach(s=>{s.hand=s.alive?Array.from({length:5},()=>String(1+rnd(6))):[]});
+  ENG.round++;ENG.table=null;ENG.last=null;ENG.bid=null;ENG.hv++;
+  await Promise.all(ENG.seats.map((s,i)=>sealHand(i)));if(!live())return null;
+  engEmit({t:'deal',r:ENG.round,hv:ENG.hv,md:'dice'});
+  await sleep(2600);if(!live())return null;
+  let i=ENG.seats[starter].alive?starter:nextOf(starter);
+  for(;;){
+    const s=ENG.seats[i];
+    engEmit({t:'turn',s:i,m:0,dl:s.kind==='remote'?Math.round((s.away?AWAY_TURN_MS:TURN_MS)/1000):0});
+    const act=await getAction(i,false);if(!live())return null;
+    if(act.type==='bid'&&bidOk(act.q,act.f)){
+      ENG.bid={q:act.q,f:act.f,by:i};ENG.last={by:i};
+      const ev={t:'bid',s:i,q:act.q,f:act.f};
+      if(s.kind==='ai'){const lie=countFace(s.hand,act.f)+(diceTotal()-5)/3<act.q-.5;if(lie?Math.random()<.5:Math.random()<.1)ev.tl=1;if(Math.random()<.25)ev.md=lie?'smug':'happy'}
+      engEmit(ev);await sleep(1300);if(!live())return null;i=nextOf(i);continue}
+    if(!ENG.bid){i=nextOf(i);continue}
+    const b=ENG.bid,all=ENG.seats.map(q=>q.alive?q.hand.join(''):''),n=all.reduce((a,d)=>a+countFace([...d],b.f),0),lie=n<b.q,loser=lie?b.by:i;
+    engEmit({t:'call',s:i,tg:b.by,x:s.kind==='ai'?pickLine(LINES.call):'Liar!'});await sleep(1100);if(!live())return null;
+    engEmit({t:'drev',s:b.by,q:b.q,f:b.f,n,d:all,l:lie?1:0});await sleep(4600);if(!live())return null;
+    const L=ENG.seats[loser];L.pulls++;const dead=L.pulls===L.bullet;
+    engEmit({t:'lift',s:loser,u:L.pulls,dl:L.kind==='ai'?0:Math.round(TRIGGER_MS/1000)});
+    await sleep(1000);if(!live())return null;await waitTrigger(loser);if(!live())return null;
+    if(dead){L.alive=false;L.hand=[]}
+    engEmit({t:'shot',s:loser,d:dead?1:0,x:!dead&&L.kind==='ai'?pickLine(LINES.survive):''});
+    await sleep(dead?3400:2900);if(!live())return null;
+    return L.alive?loser:nextOf(loser);
+  }
+}

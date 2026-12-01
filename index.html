@@ -143,6 +143,19 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .blist{margin:0;padding:0;list-style:none;display:grid;gap:4px}
 .blist li{display:flex;justify-content:space-between;gap:10px;background:#120c08;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px}
 .blist li.me{border-color:var(--brass)}
+.pfstats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pfstats div{display:grid;justify-items:center;background:#120c08;border:1px solid var(--line);border-radius:8px;padding:8px 4px}
+.pfstats b{font-size:20px;color:var(--brass)}.pfstats span{font-size:11px;opacity:.75}
+@media(max-width:480px){.pfstats{grid-template-columns:repeat(3,1fr)}}
+.homefab{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));z-index:30;pointer-events:auto}
+.bidbox{pointer-events:auto;display:grid;gap:6px;justify-items:center;background:#120c08cc;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+.bidbox[hidden],.keys[hidden]{display:none}
+.bidbox .mydice{display:flex;align-items:center;gap:6px}.bidbox .lbl{font-size:12px;opacity:.75;margin-right:4px}
+.bidbox .bidrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.bidbox:not(.mine) .bidrow{opacity:.45}
+.bidbox #bq{min-width:28px;text-align:center;font-size:20px;color:var(--brass)}.bidbox .x{opacity:.7}
+#bfaces{display:flex;gap:4px}#bfaces .chipbtn{min-width:40px;padding:4px;display:grid;place-items:center}
+.die{display:inline-block;vertical-align:middle}
+.cwhat .die{margin:0 2px}
 .blist li b{color:var(--brass);font-weight:600;white-space:nowrap}
 .muted{color:var(--dim)}
 .claim{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 74px);background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:10px;padding:8px 14px;min-width:170px}
@@ -180,7 +193,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
     <div class="stakeRow"><span class="lbl">Mode</span><div id="modes"></div></div>
     <div class="stakeRow"><span class="coinchip">Coins <b class="coins">0</b></span><span class="lbl">Stake</span><div id="stakes"></div></div>
     <div class="row"><button class="btn play" id="solo">Play solo</button><button class="btn friends" id="friends">Play with friends</button></div>
-    <div class="row"><button class="ghost" id="shopBtn">Shop</button><button class="ghost" id="boardBtn">Leaderboard</button></div>
+    <div class="row"><button class="ghost" id="shopBtn">Shop</button><button class="ghost" id="boardBtn">Leaderboard</button><button class="ghost" id="profileBtn">Profile</button></div>
   </div>
   <div class="pick" id="online" hidden>
     <h2>Play with friends</h2>
@@ -210,7 +223,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 
 <div id="hud" hidden>
   <div class="top"><h1>Deadwater Tavern</h1><span class="chip" id="chip"></span>
-    <div class="tools"><button class="ghost" id="helpBtn">How to play</button><button class="ghost" id="mute">Sound</button><button class="ghost" id="newGame">New game</button><button class="ghost" id="menuBtn">Menu</button></div></div>
+    <div class="tools"><button class="ghost" id="helpBtn">How to play</button><button class="ghost" id="mute">Sound</button><button class="ghost" id="newGame">New game</button><button class="ghost" id="menuBtn">&#8962; Home</button></div></div>
   <div id="tags"></div>
   <div class="status" id="status"></div>
   <div class="claim" id="claim" hidden><div class="ctable" id="ctable"></div><div class="cwho" id="cwho"></div><div class="cwhat" id="cwhat"></div></div>
@@ -220,12 +233,17 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <div class="bottom">
     <div id="emotes"></div>
     <button class="trigger" id="trigger" hidden><span class="tfill" id="trigFill"></span><b>Hold to pull the trigger</b><small id="trigT"></small></button>
+    <div class="bidbox" id="bidbox" hidden>
+      <div class="mydice"><span class="lbl">Your dice</span><span id="myDice"></span></div>
+      <div class="bidrow"><button class="chipbtn" id="bqm" aria-label="Fewer">&minus;</button><b id="bq">1</b><button class="chipbtn" id="bqp" aria-label="More">+</button><span class="x">&times;</span><div id="bfaces"></div></div>
+    </div>
     <div class="actions">
       <div class="me" id="meWrap"><span id="myBub" hidden></span><span id="me"></span></div>
       <button class="btn play" id="playBtn" disabled>Throw cards</button>
       <button class="btn liar" id="liarBtn" disabled>Liar!</button>
     </div>
-    <div class="keys">Move the mouse to look · click cards · <kbd>Space</kbd> throw · <kbd>L</kbd> or right-click: Liar · hold <kbd>C</kbd> to look at your cards</div>
+    <div class="keys" id="keysDice" hidden>Move the mouse to look · <kbd>2</kbd>–<kbd>6</kbd> pick a face · <kbd>+</kbd>/<kbd>−</kbd> change the number · <kbd>Space</kbd> bid · <kbd>L</kbd> or right-click: Liar</div>
+    <div class="keys" id="keysCards">Move the mouse to look · click cards · <kbd>Space</kbd> throw · <kbd>L</kbd> or right-click: Liar · hold <kbd>C</kbd> to look at your cards</div>
   </div>
 </div>
 
@@ -248,7 +266,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <h3>Game modes</h3>
   <ul><li><b>Liar's Deck:</b> the classic rules above.</li>
   <li><b>Kraken's Deck:</b> one Joker is swapped for the <b>Kraken</b>. If a Liar call turns it up, everyone except the player who threw it lifts their revolver.</li>
-  <li><b>Liar's Dice:</b> coming soon.</li></ul>
+  <li><b>Liar's Dice:</b> everyone shakes 5 dice under a cup. Bid how many of a face (2–6) are on the <b>whole table</b>, counting everyone's dice. <b>Ones are wild</b>. Each bid must raise the number, or keep it and pick a higher face. Or call <b>Liar!</b>: all cups come up and the dice are counted. Too few? The bidder takes the revolver. Enough? The caller does. Keys: <kbd>2</kbd>–<kbd>6</kbd> pick a face, <kbd>+</kbd>/<kbd>−</kbd> change the number, <kbd>Space</kbd> bids.</li></ul>
   <h3>Playing with friends</h3>
   <ul><li>One of you picks <b>Play with friends</b>, starts a table and shares the code. Everyone else joins with it.</li>
   <li>The host chooses whether bots fill empty seats. Without bots, 2–4 players sit at the table.</li>
@@ -271,11 +289,24 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <button class="btn play" id="shopClose">Done</button>
 </div></div>
 <div class="ov" id="board" hidden><div class="box boardbox">
-  <h2>Leaderboard</h2><p>The richest sailors on the docks.</p>
+  <h2>Leaderboard</h2><p>The deadliest sailors on the docks, ranked by wins. Coins you spend in the shop never cost you a place.</p>
   <ol class="blist" id="boardList"></ol>
   <div class="joinrow"><input id="boardName" maxlength="16" placeholder="Your name on the board" aria-label="Your name on the board"><button class="btn friends" id="boardSave">Save</button></div>
   <button class="btn play" id="boardClose">Close</button>
 </div></div>
+<div class="ov" id="profile" hidden><div class="box boardbox">
+  <h2>Your profile</h2><p>Your record is kept on this device. Save it to keep it safe, and use the code to load it on another phone or computer.</p>
+  <div class="pfstats" id="pfStats"></div>
+  <label class="fld">Your name<input id="pfName" maxlength="16" autocomplete="off"></label>
+  <p class="small">Your profile code</p><div class="code" id="pfCode"></div>
+  <button class="btn friends wide" id="pfSave">Save my profile</button>
+  <p class="small muted">Keep the code secret: anyone with it can load your profile. Once saved, your profile also saves itself after every game.</p>
+  <div class="or">or load a saved profile</div>
+  <div class="joinrow"><input id="pfLoad" maxlength="16" placeholder="XXXX-XXXX-XXXX" autocomplete="off" aria-label="Profile code"><button class="btn friends" id="pfLoadBtn">Load</button></div>
+  <p class="msg" id="pfMsg" role="status"></p>
+  <button class="btn play" id="pfClose">Close</button>
+</div></div>
+<button class="ghost homefab" id="homeFab" hidden>&#8962; Home</button>
 <div class="ov" id="ov" hidden><div class="box" id="box"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -299,6 +330,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 <script src="js/engine.js"></script>
 <script src="js/wallet.js"></script>
 <script src="js/game.js"></script>
+<script src="js/dice.js"></script>
 
 </body>
 </html>
