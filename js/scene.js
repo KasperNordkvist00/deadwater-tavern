@@ -104,7 +104,8 @@ MAT.wall.map.rotation=Math.PI/2;MAT.wall.map.center.set(.5,.5);
 const room=new THREE.Group();scene.add(room);
 {
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(12,12),MAT.floor);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;room.add(fl);
-  const walls=new THREE.Mesh(new THREE.BoxGeometry(10,3.6,10),MAT.wall);walls.material=MAT.wall.clone();walls.material.side=THREE.BackSide;walls.position.y=1.8;walls.receiveShadow=true;room.add(walls);
+  // the wall box reaches below the floor: its bottom face used to sit exactly on the floor and the two fought (flicker)
+  const walls=new THREE.Mesh(new THREE.BoxGeometry(10,4,10),MAT.wall);walls.material=MAT.wall.clone();walls.material.side=THREE.BackSide;walls.position.y=1.6;walls.receiveShadow=true;room.add(walls);
   for(let i=-2;i<=2;i++)room.add(box(10,.22,.26,MAT.wood,0,3.45,i*2));
   for(const x of[-4.85,4.85])for(const z of[-4.85,4.85])room.add(box(.26,3.6,.26,MAT.wood,x,1.8,z));
   // rug
