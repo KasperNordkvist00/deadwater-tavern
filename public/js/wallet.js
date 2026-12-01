@@ -123,13 +123,21 @@ function applyLooks(){
 }
 
 /* ---------- leaderboard ---------- */
+// The leaderboard and saved profiles live in the Supabase project (see supabase/setup.sql),
+// reached through four database functions. The site itself is plain static files.
+async function dbCall(fn,args){
+  if(typeof DT_CONFIG==='undefined'||!DT_CONFIG.supabaseUrl)throw new Error('not set up');
+  const r=await fetch(`${DT_CONFIG.supabaseUrl}/rest/v1/rpc/${fn}`,{method:'POST',cache:'no-store',headers:{'content-type':'application/json',apikey:DT_CONFIG.supabaseKey},body:JSON.stringify(args||{})});
+  const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok)throw new Error(d&&d.message||'the server did not answer');return d}
+const topScores=()=>dbCall('dt_top_scores').then(a=>({top:Array.isArray(a)?a:[]}));
 function submitScore(){
   const name=cleanText(WALLET.name||lobbyNick||'',16);if(name.length<2)return;
-  fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pid:PID,name,coins:WALLET.coins,wins:WALLET.wins,games:WALLET.games})}).catch(()=>{});
+  dbCall('dt_submit_score',{p_pid:PID,p_name:name,p_wins:WALLET.wins|0,p_games:WALLET.games|0,p_coins:WALLET.coins|0}).catch(()=>{});
 }
 async function openBoard(){
   $('board').hidden=false;$('boardName').value=WALLET.name||'';$('boardList').innerHTML='<li class="muted">Loading…</li>';
-  try{const r=await fetch('/api/leaderboard',{cache:'no-store'});const d=await r.json();const L=$('boardList');L.innerHTML='';
+  try{const d=await topScores();const L=$('boardList');L.innerHTML='';
     (d.top||[]).forEach((e,k)=>{const li=document.createElement('li');if(e.pid===PID)li.className='me';
       const n=document.createElement('span');n.textContent=`${k+1}. ${cleanText(e.name,16)}`;const c=document.createElement('b');const g=e.games|0;c.textContent=`${e.wins|0} wins · ${g} games${g?` · ${Math.round((e.wins|0)/g*100)}%`:''}`;li.append(n,c);L.append(li)});
     if(!(d.top||[]).length)L.innerHTML='<li class="muted">No sailors on the board yet. Win a game and be the first.</li>'}
@@ -148,15 +156,14 @@ function renderProfile(){
 async function cloudSave(quiet){
   if(quiet&&!WALLET.code)return;
   const data=Object.assign({},WALLET);delete data.code;
-  try{const r=await fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:WALLET.code||'',pid:PID,data})});
-    const d=await r.json();if(!r.ok)throw new Error(d.error||'save failed');WALLET.code=d.code;saveWallet();if(!quiet)$('pfMsg').textContent='Saved. Keep your code to load this profile on another device.'}
+  try{const code=await dbCall('dt_save_profile',{p_code:WALLET.code||'',p_pid:PID,p_data:data});if(typeof code!=='string')throw new Error('save failed');WALLET.code=code;saveWallet();if(!quiet)$('pfMsg').textContent='Saved. Keep your code to load this profile on another device.'}
   catch(e){if(!quiet)$('pfMsg').textContent=`Could not save: ${e.message}`}
   if(!$('profile').hidden)renderProfile();
 }
 async function cloudLoad(){
   const code=String($('pfLoad').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==12){$('pfMsg').textContent='A profile code has 12 letters and numbers.';return}
   $('pfMsg').textContent='Loading…';
-  try{const r=await fetch('/api/profile?code='+code,{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'not found');
+  try{const d=await dbCall('dt_load_profile',{p_code:code});if(!d||typeof d!=='object')throw new Error('not found');
     const data=d.data&&typeof d.data==='object'?d.data:{};
     const keep={coins:Math.max(0,data.coins|0),wins:Math.max(0,data.wins|0),games:Math.max(0,data.games|0),name:cleanText(data.name||'',16),
       owned:Array.isArray(data.owned)?data.owned.filter(id=>shopItem(id)):[],equip:data.equip&&typeof data.equip==='object'?data.equip:{},code:d.code};
@@ -195,7 +202,7 @@ const WALL_BOARD=(()=>{
       x.textAlign='right';x.fillText(`${e.wins|0} wins`,w-62,y);x.textAlign='left'});
     x.font="400 24px 'Pirata One', serif";x.textAlign='center';x.fillStyle='#4a2a14';x.fillText('Reward: eternal glory',w/2,h-44);
     tex.needsUpdate=true}
-  async function load(){try{const r=await fetch('/api/leaderboard',{cache:'no-store'});const d=await r.json();rows=Array.isArray(d.top)?d.top:[]}catch(e){if(!rows)rows=[]}draw()}
+  async function load(){try{const d=await topScores();rows=Array.isArray(d.top)?d.top:[]}catch(e){if(!rows)rows=[]}draw()}
   draw();(document.fonts?document.fonts.ready:Promise.resolve()).then(load);setInterval(()=>{if(!document.hidden)load()},90000);
   return{load};
 })();
