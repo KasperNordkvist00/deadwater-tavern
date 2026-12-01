@@ -151,7 +151,7 @@ const room=new THREE.Group();scene.add(room);
 }
 
 /* ---------- the table ---------- */
-const TABLE_Y=.8;
+const TABLE_Y=.8,TABLE_R=.95;// a smaller, cozier table (it was 1.15)
 {
   const topTex=canvasTex(1024,1024,(x,w,h)=>{
     x.fillStyle='#6a2c17';x.fillRect(0,0,w,h);const pw=w/7;
@@ -164,18 +164,18 @@ const TABLE_Y=.8;
     const g=x.createRadialGradient(w/2,h/2,w*.2,w/2,h/2,w*.52);g.addColorStop(0,'rgba(255,200,150,.07)');g.addColorStop(1,'rgba(0,0,0,.25)');x.fillStyle=g;x.fillRect(0,0,w,h);
     for(let k=0;k<6;k++){x.strokeStyle='rgba(20,5,0,.18)';x.lineWidth=3;x.beginPath();x.arc(Math.random()*w,Math.random()*h,18+Math.random()*10,0,7);x.stroke()}});
   MAT.felt=M('#ffffff',{map:topTex,roughness:.48,envMapIntensity:.35});
-  room.add(cyl(1.15,1.15,.05,MAT.felt,0,TABLE_Y-.025,0,72));
-  const rim=torus(1.17,.06,MAT.polish,0,TABLE_Y-.01,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(1.17,.06,20,120);room.add(rim);
+  room.add(cyl(TABLE_R,TABLE_R,.05,MAT.felt,0,TABLE_Y-.025,0,72));
+  const rim=torus(TABLE_R+.02,.06,MAT.polish,0,TABLE_Y-.01,0);rim.rotation.x=Math.PI/2;rim.geometry=new THREE.TorusGeometry(TABLE_R+.02,.06,20,120);room.add(rim);
   const inlay=torus(.42,.006,MAT.brass,0,TABLE_Y+.003,.05);inlay.rotation.x=Math.PI/2;inlay.geometry=new THREE.TorusGeometry(.42,.006,6,96);inlay.receiveShadow=true;room.add(inlay);
-  room.add(cyl(1.18,1.1,.12,MAT.polish,0,TABLE_Y-.11,0,72));
+  room.add(cyl(TABLE_R+.03,TABLE_R-.05,.12,MAT.polish,0,TABLE_Y-.11,0,72));
   const prof=[[.08,0],[.42,0],[.42,.05],[.2,.1],[.13,.25],[.11,.55],[.16,.62],[.16,.68],[0,.68]].map(([r,y])=>new THREE.Vector2(r,y));
   room.add(sh(new THREE.Mesh(new THREE.LatheGeometry(prof,32),MAT.polish)));
   // props: mugs and coins between the seats
   const mug=(x,z)=>{const g=new THREE.Group();g.position.set(x,TABLE_Y,z);g.rotation.y=Math.random()*6;
     g.add(cyl(.045,.04,.12,MAT.pewter,0,.06,0),cyl(.041,.041,.012,MAT.foam,0,.115,0));const h=torus(.035,.008,MAT.pewter,.05,.06,0,Math.PI);h.rotation.z=-Math.PI/2;g.add(h);room.add(g)};
   const coins=(x,z)=>{for(let k=0;k<4+rnd(5);k++)room.add(cyl(.022,.022,.006,MAT.brass,x+(Math.random()-.5)*.006,TABLE_Y+.003+k*.0065,z,20))};
-  mug(.72,.72);mug(-.75,-.7);coins(-.7,.72);coins(.74,-.7);coins(-.66,.78);
-  const ash=cyl(.06,.05,.025,MAT.iron,.82,TABLE_Y+.012,-.55);room.add(ash);
+  mug(.58,.58);mug(-.61,-.56);coins(-.57,.58);coins(.6,-.56);coins(-.53,.63);
+  const ash=cyl(.06,.05,.025,MAT.iron,.67,TABLE_Y+.012,-.45);room.add(ash);
 }
 
 /* ---------- lamp, light cone and dust ---------- */
@@ -194,7 +194,7 @@ const beamMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blendi
   uniforms:{col:{value:new THREE.Color(0xffb766)},str:{value:.11}},
   vertexShader:`varying float vH;varying vec3 vN;varying vec3 vV;void main(){vH=position.y/1.55+.5;vec4 mv=modelViewMatrix*vec4(position,1.);vV=-mv.xyz;vN=normalMatrix*normal;gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`uniform vec3 col;uniform float str;varying float vH;varying vec3 vN;varying vec3 vV;void main(){float f=pow(abs(dot(normalize(vN),normalize(vV))),2.);gl_FragColor=vec4(col*str*f*(.25+.75*vH),1.);}`});
-const beam=new THREE.Mesh(new THREE.ConeGeometry(1.15,1.55,48,1,true),beamMat);beam.position.y=TABLE_Y+.775;scene.add(beam);
+const beam=new THREE.Mesh(new THREE.ConeGeometry(TABLE_R,1.55,48,1,true),beamMat);beam.position.y=TABLE_Y+.775;scene.add(beam);
 const dust=(()=>{const n=MOBILE?160:320,p=new Float32Array(n*3);for(let i=0;i<n;i++){const a=Math.random()*6.28,r=Math.sqrt(Math.random())*1;p[i*3]=Math.cos(a)*r;p[i*3+1]=TABLE_Y+.1+Math.random()*1.4;p[i*3+2]=Math.sin(a)*r}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
   const tex=canvasTex(32,32,(x)=>{const gr=x.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,230,190,1)');gr.addColorStop(1,'rgba(255,230,190,0)');x.fillStyle=gr;x.fillRect(0,0,32,32)});
@@ -300,7 +300,7 @@ function makeDeck(){
   const top=deckTop;top.rotation.x=-Math.PI/2;top.castShadow=true;g.add(body,top);g.userData={body,top};return g;
 }
 function setDeck(n){const h=Math.max(.0012,n*.0012);deck.userData.body.scale.y=h;deck.userData.body.position.y=h/2;deck.userData.top.position.y=h+.0004;deck.visible=n>0}
-function setTableCard(r){tableCard.userData.front.material=cardMat(r);tableCard.visible=true}
+function setTableCard(r){tableCard.userData.front.material=cardMat(r);tableCard.children[1].material=cardMat(r);tableCard.visible=true}
 
 /* ---------- revolver ---------- */
 function makeGun(){

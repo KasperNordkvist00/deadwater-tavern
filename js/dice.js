@@ -24,7 +24,7 @@ const DICE={cups:[null,null,null,null],dice:[[],[],[],[]],busy:false,peek:0,peek
 const BID={q:1,f:2};
 // where each seat's cup stands: a little in from the table edge, toward the middle
 const MY_S=1.5,MY_CUP=1.35;// your own dice are drawn bigger so you can read them at a glance
-function cupHome(l){const s=SEAT[l],d=new THREE.Vector3(s[0],0,s[1]).normalize();return d.multiplyScalar(l===0?.52:.66).setY(TABLE_Y)}
+function cupHome(l){const s=SEAT[l],d=new THREE.Vector3(s[0],0,s[1]).normalize();return d.multiplyScalar(l===0?.34:.48).setY(TABLE_Y)}
 function sideOf(l){const s=SEAT[l];return new THREE.Vector3(s[1],0,-s[0]).normalize()}
 function diceClear(){$('tally').hidden=true;$('bidPanel').hidden=true;DICE.open=DICE.peekOn=false;DICE.peek=0;for(let l=0;l<4;l++){if(DICE.cups[l]){scene.remove(DICE.cups[l]);DICE.cups[l]=null}DICE.dice[l].forEach(m=>scene.remove(m));DICE.dice[l]=[]}
   S.bid=null;$('bidbox').hidden=true}
