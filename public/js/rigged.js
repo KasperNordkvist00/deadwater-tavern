@@ -80,6 +80,8 @@ function buildRigChar(sp){
   // sit: thighs forward, shins down
   for(const s of['P','N']){bones['thigh'+s].rotation.x=-Math.PI/2;bones['shin'+s].rotation.x=Math.PI/2}
   c.head=bones.neck;
+  // model characters can wear shop hats too, sitting between the ears
+  if(sp.hat&&sp.hat!=='none'&&HATS[sp.hat]&&sp.hat!=='neckerchief'){const hg=new THREE.Group();hg.scale.setScalar(1/S);hg.position.set(0,.075,-.005);bones.head.add(hg);HATS[sp.hat](hg,.0,sp,hg)}
   // paws: frames on the hand bones that match the sculpted hands' convention (fingers -y, palm +z, metres)
   const mkArm=s=>{const sg=s==='P'?1:-1,paw=new THREE.Group(),R0=handQ(new THREE.Vector3(sg,0,0),new THREE.Vector3(0,-1,0),new THREE.Quaternion());
     paw.quaternion.copy(R0);paw.scale.setScalar(1/S);bones['hand'+s].add(paw);

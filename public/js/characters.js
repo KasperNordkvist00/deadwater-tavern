@@ -218,6 +218,13 @@ const HATS={
   flatcap(h,y){const m=M('#ffffff',{map:clothTex('#3d3d44'),roughness:.95});const d=sph(.168,m,0,y-.03,0,32);d.scale.y=.45;h.add(d);const b=box(.2,.015,.1,m,0,y-.06,.15);b.rotation.x=.25;h.add(b)},
   souwester(h,y){const m=M('#d9a21e',{roughness:.3,envMapIntensity:.5});const d=new THREE.Mesh(new THREE.SphereGeometry(.172,32,16,0,Math.PI*2,0,Math.PI/2),m);d.position.y=y-.08;d.castShadow=true;h.add(d);
     const b=cyl(.29,.29,.014,m,0,y-.08,-.02,48);b.rotation.x=-.15;h.add(b)},
+  bowler(h,y){const m=M('#1a1716',{roughness:.5,envMapIntensity:.3});const d=new THREE.Mesh(new THREE.SphereGeometry(.15,32,16,0,Math.PI*2,0,Math.PI/2),m);d.position.y=y-.05;d.scale.y=.9;d.castShadow=true;h.add(d);
+    h.add(cyl(.215,.215,.012,m,0,y-.05,0,40));const band=cyl(.152,.152,.025,M('#3a2418',{roughness:.6}),0,y-.035,0,32);h.add(band)},
+  captain(h,y){const m=M('#1c2a44',{roughness:.7});const top=cyl(.19,.16,.08,m,0,y,0,36);top.scale.z=.95;h.add(top);h.add(cyl(.16,.16,.05,M('#141216',{roughness:.6}),0,y-.05,0,32));
+    h.add(cyl(.163,.163,.012,MAT.brass,0,y-.03,0,32));const peak=sph(.13,M('#0d0d10',{roughness:.3,envMapIntensity:.6}),0,y-.075,.1,24);peak.scale.set(1,.12,.75);h.add(peak);
+    h.add(sph(.025,MAT.brass,0,y,.17,12))},
+  tophat(h,y){const m=M('#121014',{roughness:.45,envMapIntensity:.35});h.add(cyl(.13,.135,.27,m,0,y+.08,0,36));h.add(cyl(.22,.22,.012,m,0,y-.05,0,44));
+    h.add(cyl(.137,.137,.035,M('#7a1020',{roughness:.6}),0,y-.02,0,36))},
   none(){}
 };
 

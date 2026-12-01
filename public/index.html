@@ -153,6 +153,16 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .ctrls{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 100px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:4px;text-align:right;font-size:13px}
 .ctrls b{font:400 20px/1 'Pirata One',serif;color:var(--brass)}
 @media(max-width:600px){.claim{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 140px);padding:6px 10px;min-width:0}.ctable{font-size:18px}.ctrls{display:none}}
+.shopwrap{position:fixed;inset:0;z-index:5;display:flex;justify-content:flex-end;align-items:stretch;padding:12px;pointer-events:none;background:linear-gradient(90deg,transparent 40%,#000a)}
+.shopwrap .box{pointer-events:auto;max-width:440px;margin:0;align-content:start}
+#select.shopping .pick,#select.shopping .title{display:none}
+.item{cursor:pointer;transition:border-color .15s,transform .15s}
+.item:hover{transform:translateY(-2px)}
+.item.try{border-color:#e8d8a8;box-shadow:0 0 0 2px #e8d8a855}
+.item .prev{width:84px;height:84px;border-radius:10px;display:block}
+.chipbtn.mode{min-width:0;padding:0 12px;border-style:solid;border-color:#5a3d22;background:#2a1d13}
+.chipbtn.mode.on{background:var(--brass);color:#22160a}
+@media(max-width:700px){.shopwrap{background:#000a;align-items:flex-end;padding:8px}.shopwrap .box{max-width:none;max-height:62vh}}
 #loading{position:fixed;inset:0;display:grid;place-items:center;font:400 40px 'Pirata One',serif;color:var(--brass);background:#070403}
 @media(max-width:600px){.status{top:calc(env(safe-area-inset-top,0px) + 92px);font-size:14px}.btn{padding:0 16px;min-height:46px}.keys{display:none}.tools .ghost{padding:6px 8px;font-size:12px}}
 </style>
@@ -167,6 +177,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
       <div><h2 id="pName"></h2><div class="kind" id="pKind"></div></div>
       <button class="arrow" id="next" aria-label="Next character">›</button></div>
     <p id="pBlurb"></p><div class="tell" id="pTell"></div><div id="pDots"></div>
+    <div class="stakeRow"><span class="lbl">Mode</span><div id="modes"></div></div>
     <div class="stakeRow"><span class="coinchip">Coins <b class="coins">0</b></span><span class="lbl">Stake</span><div id="stakes"></div></div>
     <div class="row"><button class="btn play" id="solo">Play solo</button><button class="btn friends" id="friends">Play with friends</button></div>
     <div class="row"><button class="ghost" id="shopBtn">Shop</button><button class="ghost" id="boardBtn">Leaderboard</button></div>
@@ -186,6 +197,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
     <p class="small">Table code</p>
     <div class="code" id="lobbyCode"></div>
     <p class="small">Friends open this same page, pick a character, choose <b>Play with friends</b> and type the code.</p>
+    <p class="small gold" id="lobbyMode"></p>
     <p class="small gold" id="lobbyStake"></p>
     <ul class="seats" id="lobbyList"></ul>
     <label class="chk2" id="botRow"><input type="checkbox" id="lobbyBots"> Fill empty seats with bots</label>
@@ -232,6 +244,10 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <li><b>Call Liar:</b> the Liar button, <kbd>L</kbd>, or right-click.</li>
   <li><b>The trigger:</b> hold the trigger button or <kbd>Space</kbd>.</li>
   <li><kbd>M</kbd> mutes.</li></ul>
+  <h3>Game modes</h3>
+  <ul><li><b>Liar's Deck:</b> the classic rules above.</li>
+  <li><b>Kraken's Deck:</b> one Joker is swapped for the <b>Kraken</b>. If a Liar call turns it up, everyone except the player who threw it lifts their revolver.</li>
+  <li><b>Liar's Dice:</b> coming soon.</li></ul>
   <h3>Playing with friends</h3>
   <ul><li>One of you picks <b>Play with friends</b>, starts a table and shares the code. Everyone else joins with it.</li>
   <li>The host chooses whether bots fill empty seats. Without bots, 2–4 players sit at the table.</li>
@@ -248,9 +264,9 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <label class="chk"><input type="checkbox" id="v-mute"> Mute everything <kbd>M</kbd></label>
   <button class="btn play" id="sndClose">Done</button>
 </div></div>
-<div class="ov" id="shop" hidden><div class="box shopbox">
-  <h2>The shop</h2><p>Coins: <b class="coins gold">0</b>. Win games to earn more.</p>
-  <div class="tabs" id="shopTabs"></div><div class="grid" id="shopGrid"></div>
+<div class="shopwrap" id="shop" hidden><div class="box shopbox">
+  <h2>The shop</h2><p>Coins: <b class="coins gold">0</b>. Everyone at your table sees what you wear.</p>
+  <div class="tabs" id="shopTabs"></div><p class="small muted" id="shopNote"></p><div class="grid" id="shopGrid"></div>
   <button class="btn play" id="shopClose">Done</button>
 </div></div>
 <div class="ov" id="board" hidden><div class="box boardbox">

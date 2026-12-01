@@ -5,7 +5,7 @@ const FIRE={lights:[],flames:[]};
   const stone=M('#ffffff',{map:noiseTex('#5a524a',.22,[3,3]),roughness:.95,envMapIntensity:.05});
   const g=new THREE.Group();g.position.set(4.82,0,.6);g.rotation.y=-Math.PI/2;scene.add(g);
   g.add(box(1.5,1.2,.4,stone,0,.6,0),box(1.8,.14,.5,stone,0,1.25,.04),box(1.3,1.35,.3,stone,0,1.98,-.04));
-  const hole=new THREE.Mesh(new THREE.PlaneGeometry(.9,.72),new THREE.MeshBasicMaterial({color:0x0b0604}));hole.position.set(0,.46,.205);g.add(hole);
+  const hole=new THREE.Mesh(new THREE.PlaneGeometry(.9,.72),new THREE.MeshBasicMaterial({color:0x0b0604}));hole.position.set(0,.46,.215);g.add(hole);
   g.add(box(1.0,.06,.3,stone,0,.08,.2));
   for(const[x,r]of[[-.18,.35],[.12,-.3],[0,.05]]){const l=cyl(.06,.06,.6,M('#3b2414',{roughness:.9}),x,.16,.26,10);l.rotation.z=Math.PI/2;l.rotation.y=r;g.add(l)}
   const ftex=canvasTex(64,128,(x,w,h)=>{const gr=x.createRadialGradient(w/2,h*.75,2,w/2,h*.62,h*.6);gr.addColorStop(0,'rgba(255,240,180,1)');gr.addColorStop(.35,'rgba(255,150,40,.9)');gr.addColorStop(.7,'rgba(200,50,10,.4)');gr.addColorStop(1,'rgba(120,20,0,0)');
