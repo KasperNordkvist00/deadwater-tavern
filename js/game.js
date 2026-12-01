@@ -394,12 +394,12 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{audio();if(e.button===2){doLiar();return}down={x:e.clientX,y:e.clientY,yaw:CAM.yawT,pitch:CAM.pitchT,moved:false,touch:e.pointerType!=='mouse'};
   if(down.touch)try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
 canvas.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse'){CAM.px=e.clientX/innerWidth-.5;CAM.py=e.clientY/innerHeight-.5;hover=pickCard(e);CAM.overHand=!!hover||e.clientY>innerHeight*.66;
-    canvas.style.cursor=hover&&S.phase==='you'&&!S.mustCall?'pointer':'default'}
+  if(e.pointerType==='mouse'){CAM.px=e.clientX/innerWidth-.5;CAM.py=e.clientY/innerHeight-.5;hover=pickCard(e);const oc=S.mode==='dice'&&cupHit(e);CAM.overHand=!!hover||oc||e.clientY>innerHeight*.66;
+    canvas.style.cursor=oc||hover&&S.phase==='you'&&!S.mustCall?'pointer':'default'}
   if(down&&down.touch){const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.abs(dx)+Math.abs(dy)>10)down.moved=true;
     if(down.moved&&mode==='seat'){CAM.yawT=clamp(down.yaw+dx*.005,-1.15,1.15);CAM.pitchT=clamp(down.pitch+dy*.003,-.4,.45);CAM.userT=performance.now()}}
 });
-canvas.addEventListener('pointerup',e=>{if(down&&!down.moved&&e.button!==2){if(!FINE&&e.clientY>innerHeight*.78&&S.phase!=='you')peekT=performance.now()+3000;else toggle(pickCard(e))}down=null});
+canvas.addEventListener('pointerup',e=>{if(down&&!down.moved&&e.button!==2){if(S.mode==='dice'){diceClick(e)}else if(!FINE&&e.clientY>innerHeight*.78&&S.phase!=='you')peekT=performance.now()+3000;else toggle(pickCard(e))}down=null});
 document.addEventListener('mouseleave',()=>{CAM.px=0;CAM.py=0});
 function doPlay(){if(S.mode==='dice'){doBid();return}if(S.phase!=='you'||S.mustCall)return;const idxs=hand.map((m,k)=>m.userData.sel?k:-1).filter(k=>k>=0);if(!idxs.length)return;S.phase='';refresh();sendIntent({type:'play',idxs})}
 function doLiar(){if(S.phase!=='you'||!S.last||S.last.by===0)return;S.phase='';refresh();sendIntent({type:'call'})}
@@ -452,11 +452,11 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{if(e.key===' ')trigUp();if(e.key.toLowerCase()==='c')peekKey=false});
 
 /* ---------- HUD ---------- */
-const tags=[1,2,3].map(()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<span class="bub"></span><b></b><small></small><span class="info"></span>';$('tags').appendChild(t);return t});
+const tags=[1,2,3].map(()=>{const t=document.createElement('div');t.className='tag';t.innerHTML='<span class="bub"></span><b></b><small></small><span class="info"></span><span class="lbid"></span>';$('tags').appendChild(t);return t});
 const dots=u=>'●'.repeat(clamp(u|0,0,6))+'○'.repeat(6-clamp(u|0,0,6));
 function refresh(){
   if(S.mode==='dice'&&mode!=='select'){diceRefresh();return}
-  $('bidbox').hidden=true;
+  $('bidbox').hidden=true;$('bidPanel').hidden=true;$('peekBtn').hidden=true;
   $('keysDice').hidden=true;$('keysCards').hidden=false;
   const mine=S.phase==='you',n=hand.filter(h=>h.userData.sel).length;
   $('playBtn').disabled=!(mine&&!S.mustCall&&n>=1);
@@ -480,6 +480,7 @@ function tagsUpdate(now){
     t.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
     t.querySelector('b').textContent=p.name;t.querySelector('small').textContent=cast[l].kind+(p.ai?'':' · player');
     t.querySelector('.info').textContent=!p.alive?'out':p.away?'reconnecting…':S.mode==='dice'?`${p.count} dice · ${dots(p.pulls)}`:`${p.count} card${p.count===1?'':'s'} · ${dots(p.pulls)}`;
+    const lb=t.querySelector('.lbid'),bk=S.mode==='dice'&&p.alive&&p.bid?p.bid.q+'x'+p.bid.f:'';if(lb.dataset.k!==bk){lb.dataset.k=bk;lb.innerHTML=bk?`<span class="bidchip new">${p.bid.q} \u00d7 ${dieSvg(p.bid.f,20)}</span>`:''}
     const b=t.querySelector('.bub'),txt=p.alive&&p.bubble&&now<p.bubbleT?p.bubble:'';if(b.textContent!==txt)b.textContent=txt;
     b.classList.toggle('liar',/Liar|Lies/.test(txt));t.classList.toggle('turn',p.alive&&S.focus===l);t.classList.toggle('dead',!p.alive);
   }
@@ -505,7 +506,9 @@ function cameraUpdate(t,dt,now){
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
   CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));
-  const base=seatBase();
+  const base=seatBase(),pk=S.mode==='dice'&&!S.counting?(DICE.peek||0):0;
+  // peeking under your cup: lean over it and look down at your dice
+  if(pk>.001){base.z-=.2*pk;base.y+=.06*pk}
   if(FINE){
     // look where the mouse points; hold still while picking cards
     if(!CAM.overHand&&!trig.on){CAM.yawT=-clamp(deadzone(CAM.px),-1,1)*1.0;CAM.pitchT=clamp(CAM.py*.5,-.18,.22)}
@@ -516,7 +519,7 @@ function cameraUpdate(t,dt,now){
   }
   const kc=1-Math.exp(-dt*5);CAM.yaw+=(CAM.yawT-CAM.yaw)*kc;CAM.pitch+=(CAM.pitchT-CAM.pitch)*kc;CAM.roll+=(CAM.rollT-CAM.roll)*kc*.7;
   const p0=Math.atan2(.85-base.y,base.z);
-  tmpO.position.copy(base);tmpO.position.y+=Math.sin(t*.9)*.003;tmpO.rotation.set(p0-CAM.pitch,CAM.yaw,CAM.roll,'YXZ');
+  tmpO.position.copy(base);tmpO.position.y+=Math.sin(t*.9)*.003;tmpO.rotation.set(p0-CAM.pitch-pk*.42,CAM.yaw*(1-pk*.7),CAM.roll,'YXZ');
   if(shake>.0005){tmpO.position.x+=(Math.random()-.5)*shake;tmpO.position.y+=(Math.random()-.5)*shake;shake*=.9}
   if(CAM.blend<1&&CAM.from){const k=ease(CAM.blend);cam.position.lerpVectors(CAM.from.p,tmpO.position,k);cam.quaternion.copy(CAM.from.q).slerp(tmpO.quaternion,k)}
   else{cam.position.copy(tmpO.position);cam.quaternion.copy(tmpO.quaternion)}
@@ -555,7 +558,7 @@ function frame(now){
     charUpdate(c,t,dt,tp)}
   if(preview)charUpdate(preview,t,dt,cam.position);
   lifeUpdate(t,dt,S.focus!=null&&S.danger>.3?tv2.set(0,1.1,0):null);
-  handUpdate(dt);
+  handUpdate(dt);diceUpdate(dt);
   grade.uniforms.time.value=t;grade.uniforms.danger.value+=((S.danger||0)-grade.uniforms.danger.value)*.1;grade.uniforms.flash.value*=.88;
   composer.render();tagsUpdate(now);
 }

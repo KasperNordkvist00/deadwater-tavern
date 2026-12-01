@@ -64,6 +64,7 @@ h1{font:400 clamp(24px,3.6vw,34px)/1 'Pirata One',serif;margin:0;color:var(--bra
 .bub{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#f6efdf;color:#1b1410;font-weight:800;font-size:13px;padding:3px 10px;border-radius:10px;white-space:nowrap}
 .bub.liar{background:var(--red);color:#fff}
 .bub:empty{display:none}
+.status:empty{display:none}
 /* character select */
 #select{position:fixed;left:0;right:0;bottom:0;display:grid;justify-items:center;padding:0 14px calc(env(safe-area-inset-bottom,0px) + 16px);pointer-events:none}
 .pick{pointer-events:auto;background:var(--panel);border:1px solid #d9a44166;border-radius:20px;padding:16px 18px;width:min(460px,100%);display:grid;gap:8px;justify-items:center;text-align:center;box-shadow:0 20px 60px #000}
@@ -147,13 +148,27 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 .pfstats b{font-size:20px;color:var(--brass)}.pfstats span{font-size:11px;opacity:.75}
 @media(max-width:480px){.pfstats{grid-template-columns:repeat(3,1fr)}}
 .homefab{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:max(12px,env(safe-area-inset-left,0px));z-index:30;pointer-events:auto}
-.bidbox{pointer-events:auto;display:grid;justify-items:center;background:#120c0899;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin-bottom:6px}
+.bidbox{pointer-events:auto;display:grid;gap:4px;justify-items:center;background:#120c08aa;border:1px solid var(--line);border-radius:16px;padding:6px 12px;margin-bottom:6px}
 .bidbox[hidden],.keys[hidden]{display:none}
 .bidbox .mydice{display:flex;align-items:center;gap:6px}.bidbox .lbl{font-size:12px;opacity:.75;margin-right:4px}
 .bidbox .bidrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
 .bidbox #bq{min-width:28px;text-align:center;font-size:20px;color:var(--brass)}.bidbox .x{opacity:.7}
 #bfaces{display:flex;gap:4px}#bfaces .chipbtn{min-width:40px;padding:4px;display:grid;place-items:center}
 .die{display:inline-block;vertical-align:middle}
+.peekbtn[hidden]{display:none}
+.tag .lbid{display:block;margin-top:3px}.tag .lbid:empty{display:none}
+.bidchip{display:inline-flex;align-items:center;gap:4px;background:var(--brass);color:#22160a;border-radius:999px;padding:1px 9px 1px 10px;font:800 17px Inter}
+.bidchip.new{animation:tpop .35s ease-out}
+.bidpanel{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 134px);width:min(250px,40vw);background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:12px;padding:10px 14px;pointer-events:none}
+.bidpanel[hidden]{display:none}
+.bpwho{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.bpbig{display:flex;align-items:center;gap:8px;font:400 46px/1.05 'Pirata One',serif;color:var(--brass);margin:2px 0}
+.bpbig.pop{animation:tpop .35s ease-out}
+.bpexp{font-size:13px;line-height:1.4;color:var(--ink)}.bpexp b{color:var(--brass)}
+.bpexp .you{display:block;margin-top:5px;padding-top:5px;border-top:1px solid var(--line);color:var(--dim)}
+.bphist{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:11px;color:var(--dim)}.bphist span{background:#120c08;border-radius:6px;padding:1px 6px}
+.bidhint{font-size:13px;color:var(--ink);text-align:center;max-width:460px}.bidhint.bad{color:#ff9a7a}
+@media(max-width:600px){.bidpanel{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 132px);width:min(220px,52vw);padding:7px 10px}.bpbig{font-size:34px}.bpexp{font-size:12px}.bphist{display:none}}
 .tally{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:grid;justify-items:center;pointer-events:none;text-shadow:0 3px 12px #000}
 .tally[hidden]{display:none}
 .tally b{font:400 84px 'Pirata One',serif;color:var(--brass);line-height:1}
@@ -236,16 +251,21 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <div class="claim" id="claim" hidden><div class="ctable" id="ctable"></div><div class="cwho" id="cwho"></div><div class="cwhat" id="cwhat"></div></div>
   <div class="ctrls" id="ctrls" hidden><b>Your turn</b><span>Pick cards <kbd>click</kbd></span><span>Throw <kbd>Space</kbd></span><span>Call Liar <kbd>L</kbd></span></div>
   <div class="netbar" id="net" hidden></div>
+  <div class="bidpanel" id="bidPanel" hidden>
+    <div class="bpwho" id="bpWho"></div><div class="bpbig" id="bpBig"></div>
+    <div class="bpexp" id="bpExp"></div><div class="bphist" id="bpHist"></div></div>
   <div class="tally" id="tally" hidden><b id="tallyN">0</b><span id="tallyOf"></span><em id="tallyV"></em></div>
   <div class="timer" id="timer" hidden></div>
   <div class="bottom">
     <div id="emotes"></div>
     <button class="trigger" id="trigger" hidden><span class="tfill" id="trigFill"></span><b>Hold to pull the trigger</b><small id="trigT"></small></button>
     <div class="bidbox" id="bidbox" hidden>
+      <div class="bidhint" id="bidHint"></div>
       <div class="bidrow"><button class="chipbtn" id="bqm" aria-label="Fewer">&minus;</button><b id="bq">1</b><button class="chipbtn" id="bqp" aria-label="More">+</button><span class="x">&times;</span><div id="bfaces"></div></div>
     </div>
     <div class="actions">
       <div class="me" id="meWrap"><span id="myBub" hidden></span><span id="me"></span></div>
+      <button class="btn ghost2 peekbtn" id="peekBtn" hidden>Look at dice</button>
       <button class="btn play" id="playBtn" disabled>Throw cards</button>
       <button class="btn liar" id="liarBtn" disabled>Liar!</button>
     </div>
@@ -273,7 +293,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <h3>Game modes</h3>
   <ul><li><b>Liar's Deck:</b> the classic rules above.</li>
   <li><b>Kraken's Deck:</b> one Joker is swapped for the <b>Kraken</b>. If a Liar call turns it up, everyone except the player who threw it lifts their revolver.</li>
-  <li><b>Liar's Dice:</b> everyone shakes 5 dice under a cup. Bid how many of a face (2–6) are on the <b>whole table</b>, counting everyone's dice. <b>Ones are wild</b>. Each bid must raise the number, or keep it and pick a higher face. Or call <b>Liar!</b>: all cups come up and the dice are counted. Too few? The bidder takes the revolver. Enough? The caller does. Keys: <kbd>2</kbd>–<kbd>6</kbd> pick a face, <kbd>+</kbd>/<kbd>−</kbd> change the number, <kbd>Space</kbd> bids.</li></ul>
+  <li><b>Liar's Dice:</b> everyone shakes 5 dice under a cup. To see yours, click your cup, press <b>Look at dice</b> or hold <kbd>C</kbd>. Bid how many of a face (2–6) are on the <b>whole table</b>, counting everyone's dice. <b>Ones are wild</b>. Each bid must raise the number, or keep it and pick a higher face. Or call <b>Liar!</b>: all cups come up and the dice are counted. Too few? The bidder takes the revolver. Enough? The caller does. Keys: <kbd>2</kbd>–<kbd>6</kbd> pick a face, <kbd>+</kbd>/<kbd>−</kbd> change the number, <kbd>Space</kbd> bids.</li></ul>
   <h3>Playing with friends</h3>
   <ul><li>One of you picks <b>Play with friends</b>, starts a table and shares the code. Everyone else joins with it.</li>
   <li>The host chooses whether bots fill empty seats. Without bots, 2–4 players sit at the table.</li>
