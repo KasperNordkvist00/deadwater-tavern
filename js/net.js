@@ -2,20 +2,24 @@
 // Every page at a table keeps one presence object. The host's carries the public game state and an event log;
 // players' carry their moves. Seats belong to a player id that survives reloads and dropped connections.
 // Each player's hand is encrypted for them alone (ECDH + AES-GCM), so no other page and no server can read it.
-const NET={table:null,peer:null,role:null,code:'',nick:'',actSeq:0,emoSeq:0,lastAct:{},lastEmo:{},lastSt:null,hostSeen:false,chain:Promise.resolve(),unsub:null,keys:null,pkB64:'',status:'off'};
+const NET={hostAt:0,awayShown:false,goneShown:false,pending:null,myState:null,msgUnsub:null,table:null,peer:null,role:null,code:'',nick:'',actSeq:0,emoSeq:0,lastAct:{},lastEmo:{},lastSt:null,hostSeen:false,chain:Promise.resolve(),unsub:null,keys:null,pkB64:'',status:'off'};
 const CL={g:null,seats:null,lastEv:0,hv:0,hx:'',hand:[],waiters:[],hostPk:''};
 const PID=(()=>{try{let p=localStorage.getItem('dt-pid');if(!p){p=Math.random().toString(36).slice(2,12);localStorage.setItem('dt-pid',p)}return p}catch(e){return Math.random().toString(36).slice(2,12)}})();
 
 /* ---------- transport: Supabase Realtime presence ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+// Presence only says who is at the table (name, character, key, role). The game itself travels as broadcast
+// messages, which Supabase is built for: presence updates are rate limited far more strictly, and pushing the
+// whole game through presence is what used to get connections dropped mid-game.
 function supaRoom(){
   let client=null;
   return{async join(name){
     if(!client){if(!window.supabase)await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js');
-      client=window.supabase.createClient(DT_CONFIG.supabaseUrl,DT_CONFIG.supabaseKey,{realtime:{params:{eventsPerSecond:20}}})}
+      // worker:true keeps the connection's heartbeat going while the tab is in the background
+      client=window.supabase.createClient(DT_CONFIG.supabaseUrl,DT_CONFIG.supabaseKey,{realtime:{worker:true,params:{eventsPerSecond:40}}})}
     const peer=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
-    const ch=client.channel('deadwater:'+name,{config:{presence:{key:peer}}});
-    let pres={},snap=[],trackT=null,lastTrack=0,live=true,connected=false;const L=[],C=[],others=new Map(),seenJs=new Map();
+    let ch=null,pres={},snap=[],trackT=null,lastTrack=0,live=true,connected=false,changedAt=Date.now(),rebuildT=null;
+    const L=[],C=[],M=[],others=new Map(),seenJs=new Map();
     const meP=()=>Object.freeze({peer,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:Object.freeze(Object.assign({},pres)),updatedAt:Date.now()});
     const fire=(joined,left,updated)=>{snap=Object.freeze([meP(),...others.values()]);const c={peers:snap,joined,left,updated};L.forEach(f=>{try{f(c)}catch(e){console.error(e)}})};
     function sync(){
@@ -27,25 +31,36 @@ function supaRoom(){
       for(const[k,o]of others)if(!seen.has(k)){others.delete(k);seenJs.delete(k);left.push(o)}
       if(joined.length||updated.length||left.length)fire(joined,left,updated);
     }
-    function track(){trackT=null;lastTrack=Date.now();if(connected)ch.track({p:pres}).catch(()=>{})}
-    ch.on('presence',{event:'sync'},sync);
+    function track(){trackT=null;lastTrack=Date.now();if(connected&&ch)ch.track({p:pres}).catch(()=>{})}
+    let resolveFirst=null;
+    function setConn(c){if(c===connected)return;connected=c;changedAt=Date.now();C.forEach(f=>{try{f(c)}catch(e){}})}
+    function build(){
+      const c=client.channel('deadwater:'+name,{config:{presence:{key:peer},broadcast:{self:false,ack:false}}});ch=c;
+      c.on('presence',{event:'sync'},()=>{if(ch===c)sync()});
+      c.on('broadcast',{event:'m'},msg=>{if(ch!==c)return;const m=msg&&msg.payload;M.forEach(f=>{try{f(m)}catch(e){console.error(e)}})});
+      c.subscribe(s=>{if(ch!==c)return;
+        if(s==='SUBSCRIBED'){setConn(true);track();if(resolveFirst){resolveFirst();resolveFirst=null}}
+        else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED'){setConn(false);if(live)rebuildSoon(1500)}});
+    }
+    // a channel that dropped is thrown away and built again; the server sees a fresh join with the same presence
+    function rebuildSoon(ms){if(rebuildT||!live)return;rebuildT=setTimeout(()=>{rebuildT=null;if(!live||connected)return;const old=ch;ch=null;try{client.removeChannel(old)}catch(e){}build()},ms)}
+    const watch=setInterval(()=>{if(live&&!connected&&Date.now()-changedAt>8000)rebuildSoon(0)},3000);
+    const wake=()=>{if(!live)return;if(!document.hidden){if(!connected)rebuildSoon(0);else track()}};
+    document.addEventListener('visibilitychange',wake);addEventListener('online',wake);
     snap=Object.freeze([meP()]);
-    await new Promise((res,rej)=>{let first=true;const to=setTimeout(()=>{if(first){first=false;rej(new Error('timeout'))}},15000);
-      ch.subscribe(s=>{
-        const was=connected;connected=s==='SUBSCRIBED';
-        if(connected){track();if(first){first=false;clearTimeout(to);res()}}
-        if(was!==connected)C.forEach(f=>f(connected));
-        if((s==='CHANNEL_ERROR'||s==='TIMED_OUT')&&first){first=false;clearTimeout(to);rej(new Error('connect'))}
-      })});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live)track()});
+    await new Promise((res,rej)=>{resolveFirst=res;const to=setTimeout(()=>{if(resolveFirst){resolveFirst=null;live=false;clearInterval(watch);try{client.removeChannel(ch)}catch(e){}rej(new Error('timeout'))}},15000);
+      const r0=res;resolveFirst=()=>{clearTimeout(to);r0()};build()});
     return{name,
       presence(patch){for(const k in patch){if(patch[k]===null)delete pres[k];else pres[k]=JSON.parse(JSON.stringify(patch[k]))}
-        fire([],[],[]);if(!trackT)trackT=setTimeout(track,Math.max(0,140-(Date.now()-lastTrack)));return Promise.resolve()},
+        fire([],[],[]);if(!trackT)trackT=setTimeout(track,Math.max(0,300-(Date.now()-lastTrack)));return Promise.resolve()},
+      send(m){if(ch&&connected)ch.send({type:'broadcast',event:'m',payload:m}).catch(()=>{})},
+      onMsg(f){M.push(f);return()=>{const i=M.indexOf(f);if(i>=0)M.splice(i,1)}},
       peers(){return snap},
       onPeers(f){L.push(f);setTimeout(()=>f({peers:snap,joined:snap,left:[],updated:[]}),0);return()=>{const i=L.indexOf(f);if(i>=0)L.splice(i,1)}},
       connected(){return connected},onConnection(f){C.push(f);setTimeout(()=>f(connected),0);return()=>{const i=C.indexOf(f);if(i>=0)C.splice(i,1)}},
       emit(){return Promise.resolve()},on(){return()=>{}},
-      async leave(){live=false;try{await ch.untrack();await client.removeChannel(ch)}catch(e){}}};
+      async leave(){live=false;clearInterval(watch);clearTimeout(rebuildT);document.removeEventListener('visibilitychange',wake);removeEventListener('online',wake);
+        try{if(ch){await ch.untrack();await client.removeChannel(ch)}}catch(e){}}};
   }};
 }
 // Fallback when Supabase is not configured: the site's own relay at /api/room (a Netlify function), polled about once a second.
@@ -121,13 +136,19 @@ async function netJoin(code,host,nick,sp){
   if(!window.crypto||!crypto.subtle)throw new Error('crypto');
   await netKeys();
   if(NET.table)await netLeave();
+  // moves are numbered from the clock, so after a reload they still count up past the ones the host has seen
+  NET.actSeq=Math.max(NET.actSeq,Date.now());NET.emoSeq=Math.max(NET.emoSeq,Date.now());
   NET.code=code;NET.role=host?'host':'player';NET.nick=nick;NET.lastSt=null;NET.hostSeen=false;CL.g=null;
   NET.table=await room.join('dt-'+code);
   NET.unsub=NET.table.onPeers(ch=>{try{netPeersChanged(ch)}catch(e){console.error(e)}},()=>{});
   if(NET.table.onConnection)NET.table.onConnection(c=>{NET.status=c?'on':'reconnecting';if(typeof onNetStatus==='function')onNetStatus()});
+  if(NET.table.onMsg)NET.msgUnsub=NET.table.onMsg(m=>{try{netMsg(m)}catch(e){console.error(e)}});
   await NET.table.presence({v:2,pid:PID,nick,sp,pk:NET.pkB64,role:NET.role,st:null,act:null,emo:null});
+  NET.hostAt=0;NET.awayShown=NET.goneShown=false;NET.pending=null;NET.myState=null;
+  if(NET.table.onConnection)NET.table.onConnection(c=>{if(c)netHello()});netHello();
 }
-async function netLeave(){try{if(NET.unsub)NET.unsub();if(NET.table)await NET.table.leave()}catch(e){}NET.table=null;NET.unsub=null;NET.role=null;CL.g=null;NET.hostSeen=false;NET.status='off'}
+function netHello(){if(NET.table&&NET.table.send)NET.table.send({t:'hello',f:PID,r:NET.role})}
+async function netLeave(){try{if(NET.msgUnsub)NET.msgUnsub();NET.msgUnsub=null;NET.pending=null;NET.myState=null;if(NET.unsub)NET.unsub();if(NET.table)await NET.table.leave()}catch(e){}NET.table=null;NET.unsub=null;NET.role=null;CL.g=null;NET.hostSeen=false;NET.status='off'}
 function netPeerList(){
   // one entry per player id (a player with two tabs or a stale connection counts once, newest wins)
   if(!NET.table)return[];const by=new Map();
@@ -136,7 +157,44 @@ function netPeerList(){
   return[...by.values()];
 }
 function netHost(){return netPeerList().filter(p=>p.presence.role==='host').sort((a,b)=>a.peer<b.peer?-1:1)[0]||null}
-function netSet(patch){if(NET.table)NET.table.presence(patch).catch(()=>{})}
+// Game state, moves and emotes go out as messages; table details (name, character, stake, mode) stay in presence.
+function netSet(patch){
+  const t=NET.table;if(!t)return;
+  if(!t.send){t.presence(patch).catch(()=>{});return}
+  const pres={};let any=false;
+  for(const k in patch){const v=patch[k];
+    if(k==='st'){NET.myState=v;if(v)netSendState()}
+    else if(k==='act'){if(v){NET.pending={a:v,tries:0,at:Date.now()};t.send({t:'act',f:PID,a:v})}}
+    else if(k==='emo'){if(v)t.send({t:'emo',f:PID,e:v})}
+    else{pres[k]=v;any=true}}
+  if(any)t.presence(pres).catch(()=>{});
+}
+let stT=null;
+function netSendState(){if(stT)return;stT=setTimeout(()=>{stT=null;if(NET.table&&NET.table.send&&NET.role==='host')NET.table.send({t:'st',f:PID,r:'host',pk:NET.pkB64,st:NET.myState||null})},40)}
+// the host's heartbeat: the latest state every 2.5 s, so anyone who missed a message catches up by itself
+setInterval(()=>{if(NET.table&&NET.table.send&&NET.role==='host')netSendState()},2500);
+// a move that the host has not confirmed yet is sent again
+setInterval(()=>{const p=NET.pending;if(!p||!NET.table||!NET.table.send)return;
+  if(++p.tries>10){NET.pending=null;return}NET.table.send({t:'act',f:PID,a:p.a})},1200);
+function netMsg(m){
+  if(!m||typeof m!=='object')return;const id=cleanPid(m.f);if(!id||id===PID)return;
+  if(m.t==='st'&&m.r==='host'&&NET.role==='player'){
+    NET.hostAt=Date.now();NET.hostSeen=true;if(NET.awayShown||NET.goneShown){NET.awayShown=NET.goneShown=false;if(typeof onHostBack==='function')onHostBack()}
+    const st=m.st;if(!st||typeof st!=='object')return;
+    if(NET.pending&&st.ak&&(st.ak[PID]|0)>=NET.pending.a.seq)NET.pending=null;
+    NET.chain=NET.chain.then(()=>onHostState(st,String(m.pk||''))).catch(e=>console.error(e));return}
+  if(m.t==='act'&&NET.role==='host'){
+    const a=m.a;if(ENG.on&&a&&a.g===ENG.gid&&typeof a.seq==='number'&&a.seq>(NET.lastAct[id]||0)){NET.lastAct[id]=a.seq;const i=ENG.seats.findIndex(s=>s.pid===id);if(i>=0)engineIntent(i,a)}
+    if(ENG.on&&ENG.online){const st=NET.myState;if(st){st.ak=Object.assign({},NET.lastAct)}netSendState()}return}
+  if(m.t==='hello'&&NET.role==='host'){netSendState();return}
+  if(m.t==='emo'&&m.e&&typeof m.e.seq==='number'){if(m.e.seq>(NET.lastEmo[id]||0)){NET.lastEmo[id]=m.e.seq;onRemoteEmote(id,m.e.k)}}
+}
+// players watch the host's heartbeat: a short gap shows a notice; a long one asks whether to keep waiting
+setInterval(()=>{
+  if(NET.role!=='player'||!NET.table||!NET.table.send||!NET.hostSeen)return;const quiet=Date.now()-NET.hostAt;
+  if(quiet>9000&&!NET.awayShown){NET.awayShown=true;if(typeof onHostAway==='function')onHostAway()}
+  if(quiet>60000&&!NET.goneShown){NET.goneShown=true;if(typeof onHostGone==='function')onHostGone()}
+},1000);
 let hostGoneT=null;
 function netPeersChanged(ch){
   const me=ch.peers.find(p=>p.isMe&&p.sameTab);if(me)NET.peer=me.peer;
@@ -151,7 +209,7 @@ function netPeersChanged(ch){
     }
   }
   if(NET.role==='host'&&ENG.on){const here=new Set(list.map(p=>cleanPid(p.presence.pid)));ENG.seats.forEach(s=>{if(s.kind==='remote')engSeatPresence(s,here.has(s.pid))})}
-  if(NET.role==='player'){
+  if(NET.role==='player'&&!(NET.table&&NET.table.send)){
     const h=netHost();
     if(h){NET.hostSeen=true;if(hostGoneT){clearTimeout(hostGoneT);hostGoneT=null;if(typeof onHostBack==='function')onHostBack()}
       if(h.presence.st!==NET.lastSt){const st=h.presence.st,pk=h.presence.pk;NET.lastSt=st;NET.chain=NET.chain.then(()=>onHostState(st,pk)).catch(e=>console.error(e))}}

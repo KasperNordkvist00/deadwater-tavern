@@ -24,11 +24,12 @@ let pubT=null;
 function publish(){
   if(!ENG.online||pubT)return;
   pubT=setTimeout(()=>{pubT=null;if(!ENG.online)return;
-    const st={g:ENG.gid,b:ENG.stake,seats:pubSeats(),log:ENG.log.slice(),h:ENG.sealed};let j=JSON.stringify(st);
+    const st={g:ENG.gid,b:ENG.stake,seats:pubSeats(),log:ENG.log.slice(),h:ENG.sealed,ak:Object.assign({},NET.lastAct),dl:ENG.lastDeal||null};let j=JSON.stringify(st);
     while(j.length>3300&&st.log.length>1){st.log.shift();j=JSON.stringify(st)}
+    if(st.dl&&st.log.some(e=>e.id===st.dl.id))st.dl=null;
     netSet({st})},60);
 }
-function engEmit(ev){ev.id=++ENG.ev;ENG.log.push(ev);if(ENG.log.length>14)ENG.log.shift();publish();consume(ev)}
+function engEmit(ev){ev.id=++ENG.ev;if(ev.t==='deal')ENG.lastDeal=ev;else if(ev.t==='start')ENG.lastDeal=null;ENG.log.push(ev);if(ENG.log.length>14)ENG.log.shift();publish();consume(ev)}
 async function sealHand(i){const s=ENG.seats[i];if(!ENG.online||s.kind!=='remote'||!s.pk)return;
   try{ENG.sealed[s.pid]={v:ENG.hv,k:s.pk.slice(-12),x:await seal(s.pk,s.hand.map(c=>CODE[c]).join(''))}}catch(e){console.error(e)}}
 function engStop(){ENG.run++;ENG.on=false;ENG.wait=null}

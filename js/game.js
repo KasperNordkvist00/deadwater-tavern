@@ -61,7 +61,7 @@ async function enterLobby(code,host){
   lobbyNick=cleanText($('nick').value,16)||ROSTER[pick].name;$('netMsg').textContent='Joining…';$('create').disabled=$('join').disabled=true;
   try{await netJoin(code,host,lobbyNick,ROSTER[pick].id)}catch(e){$('netMsg').textContent=e.message==='offline'?'Online play is not available here.':'Could not connect. Check your internet and try again.';$('create').disabled=$('join').disabled=false;return}
   $('create').disabled=$('join').disabled=false;
-  $('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');netSet({cos:myCos(),stake:host?stake:0,gm:host?gameMode:''});renderLobby();
+  keepAwake(true);$('netMsg').textContent='';$('lobbyCode').textContent=code;panel('lobby');netSet({cos:myCos(),stake:host?stake:0,gm:host?gameMode:''});renderLobby();
 }
 function renderLobby(){
   if($('lobby').hidden||!NET.table)return;
@@ -78,7 +78,7 @@ function renderLobby(){
 }
 $('lobbyBots').onchange=renderLobby;
 $('lobbyStart').onclick=()=>{audio();hostStart()};
-$('lobbyLeave').onclick=async()=>{await netLeave();panel('pickCard')};
+$('lobbyLeave').onclick=async()=>{await netLeave();keepAwake(false);panel('pickCard')};
 function hostStart(){
   const ps=netPeerList(),others=ps.filter(p=>!(p.isMe&&p.sameTab)&&p.presence.role!=='host').slice(0,3),bots=$('lobbyBots').checked;
   const seats=[{kind:'human',name:lobbyNick,sp:ROSTER[pick].id,pid:PID,cos:myCos()}];
@@ -93,12 +93,19 @@ function startSolo(){
   const you=ROSTER[pick],others=ROSTER.filter((_,k)=>k!==pick).sort(()=>Math.random()-.5).slice(0,3);
   enterGame();engRun([{kind:'human',name:'You',sp:you.id,pid:PID,cos:myCos()},...others.map(r=>({kind:'ai',name:r.name,sp:r.id}))],{online:false,stake,mode:gameMode});
 }
+// keep phones awake at an online table: a sleeping phone drops its connection
+let wakeLock=null;
+async function keepAwake(on){try{if(on&&NET.table&&navigator.wakeLock&&!wakeLock&&!document.hidden){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}
+  else if(!on&&wakeLock){const w=wakeLock;wakeLock=null;await w.release()}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET.table)keepAwake(true)});
 function enterGame(){
+  keepAwake(true);
   if(preview){scene.remove(preview.root);preview=null}
   if(mode==='select'){CAM.from={p:cam.position.clone(),q:cam.quaternion.clone()};CAM.blend=0;tween(1600,k=>CAM.blend=k)}
   mode='seat';$('select').hidden=true;$('hud').hidden=false;$('ov').hidden=true;musicDuck(true);
 }
 function backToSelect(){
+  if(!NET.table)keepAwake(false);
   engStop();if(NET.table&&NET.role==='host')netSet({st:null});
   Q=[];mode='select';$('ov').hidden=true;$('hud').hidden=true;$('select').hidden=false;$('hud').classList.remove('spect');
   for(let i=0;i<4;i++){if(C[i]){scene.remove(C[i].root);C[i]=null}GUN[i].visible=true}
@@ -107,9 +114,9 @@ function backToSelect(){
   panel(NET.table?'lobby':'pickCard');showPick(pick);renderLobby();
 }
 function onHostGone(){if(mode==='select'&&$('lobby').hidden)return;
-  overlay(`<h2 class="red">The host left</h2><p>The host's connection has been gone for 30 seconds, so the table closed.</p>`,[['Back to the menu','play',async()=>{await netLeave();backToSelect()}]])}
-function onHostAway(){if(mode!=='select')$('net').textContent='Host connection lost. Waiting for them…';$('net').hidden=mode==='select'}
-function onHostBack(){$('net').hidden=true}
+  overlay(`<h2 class="red">The host is not answering</h2><p>We have not heard from the host for a minute. Their phone may be locked or their game in the background. The game picks up again as soon as they are back.</p>`,[['Keep waiting','play',()=>{$('ov').hidden=true}],['Leave the table','ghost2',async()=>{await netLeave();backToSelect();panel('pickCard')}]])}
+function onHostAway(){if(mode!=='select')$('net').textContent='Waiting for the host… the game carries on when they are back.';$('net').hidden=mode==='select'}
+function onHostBack(){$('net').hidden=true;if(/host is not answering/.test($('box').textContent))$('ov').hidden=true}
 function onNetStatus(){if(mode==='select')return;const off=NET.table&&NET.status==='reconnecting';$('net').textContent='Connection lost. Reconnecting…';$('net').hidden=!off}
 async function onHostState(st,hpk){
   if(!st||typeof st!=='object'||!st.g||!Array.isArray(st.seats)||!Array.isArray(st.log))return;
@@ -117,7 +124,9 @@ async function onHostState(st,hpk){
   if(st.g!==CL.g){CL.g=st.g;CL.hv=0;CL.hx='';CL.hand=[];CL.seats=st.seats;Q=[];
     // joining mid-game: start from this round's deal instead of replaying everything
     const deal=[...st.log].reverse().find(e=>e&&e.t==='deal');CL.lastEv=st.log.length&&st.log[0].id!==1?(deal?deal.id-1:st.log[st.log.length-1].id):0;
-    if(mode==='select')enterGame();if(CL.lastEv>0||!st.log.length)consume({t:'start'})}
+    // the round's deal has scrolled out of the log: the host sends it alongside, then everything after it replays
+    const dl=!deal&&st.dl&&st.dl.t==='deal'&&st.log.length&&st.dl.id<st.log[0].id?st.dl:null;if(dl)CL.lastEv=st.log[0].id-1;
+    if(mode==='select')enterGame();if(CL.lastEv>0||!st.log.length)consume({t:'start'});if(dl)consume(dl)}
   CL.seats=st.seats;CL.stake=Math.max(0,Math.min(1000,st.b|0));
   const mine=st.h&&st.h[PID];
   // only open a hand sealed for this page's current key (after a reconnect the host re-seals it)
