@@ -41,7 +41,9 @@ const SHOP=[
   {id:'gun:navy',kind:'gun',name:'Engraved Navy',price:800,val:'m:navy'},
   {id:'gun:ornate',kind:'gun',name:'Black and gold',price:900,val:'m:ornate'}
 ];
-const KIND_NAME={coat:'Coats',hat:'Hats',back:'Card backs',gun:'Revolvers'};
+// coats only ever recoloured the sculpted cast; every character is a model now, so the coat tab is hidden
+// (bought coats stay in your profile)
+const KIND_NAME={hat:'Hats',back:'Card backs',gun:'Revolvers'};
 const WALLET=(()=>{let w={coins:250,wins:0,games:0,name:'',owned:['coat:default','hat:default','hat:none','back:classic','gun:steel'],equip:{coat:'coat:default',hat:'hat:default',back:'back:classic',gun:'gun:steel'}};
   try{const s=JSON.parse(localStorage.getItem('dt-wallet')||'null');if(s&&typeof s==='object'){Object.assign(w,s);w.equip=Object.assign({coat:'coat:default',hat:'hat:default',back:'back:classic',gun:'gun:steel'},s.equip||{})}}catch(e){}
   if(!w.owned.includes('hat:none'))w.owned.push('hat:none');return w})();
@@ -78,7 +80,7 @@ function settleGame(won,pot,paid){WALLET.games++;if(won){WALLET.wins++;WALLET.co
 
 /* ---------- shop ---------- */
 // The shop opens beside your character. Click an item to try it on; buy it to keep it.
-let shopTab='coat',trying=null;
+let shopTab='hat',trying=null;
 function openShop(){$('shop').hidden=false;$('select').classList.add('shopping');trying=null;renderShop()}
 function closeShop(){$('shop').hidden=true;$('select').classList.remove('shopping');trying=null;applyLooks()}
 function previewArt(i){

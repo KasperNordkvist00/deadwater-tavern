@@ -220,7 +220,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
     <div class="stakeRow"><span class="lbl">Mode</span><div id="modes"></div></div>
     <div class="stakeRow"><span class="coinchip">Coins <b class="coins">0</b></span><span class="lbl">Stake</span><div id="stakes"></div></div>
     <div class="row"><button class="btn play" id="solo">Play solo</button><button class="btn friends" id="friends">Play with friends</button></div>
-    <div class="row"><button class="ghost" id="shopBtn">Shop</button><button class="ghost" id="boardBtn">Leaderboard</button><button class="ghost" id="profileBtn">Profile</button></div>
+    <div class="row"><button class="ghost" id="shopBtn">Shop</button><button class="ghost" id="boardBtn">Leaderboard</button><button class="ghost" id="profileBtn">Profile</button><button class="ghost fsBtn" id="fsBtn2">Fullscreen</button></div>
   </div>
   <div class="pick" id="online" hidden>
     <h2>Play with friends</h2>
@@ -250,7 +250,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 
 <div id="hud" hidden>
   <div class="top"><h1>Deadwater Tavern</h1><span class="chip" id="chip"></span>
-    <div class="tools"><button class="ghost" id="helpBtn">How to play</button><button class="ghost" id="mute">Sound</button><button class="ghost" id="newGame">New game</button><button class="ghost" id="menuBtn">&#8962; Home</button></div></div>
+    <div class="tools"><button class="ghost" id="helpBtn">How to play</button><button class="ghost" id="mute">Sound</button><button class="ghost fsBtn" id="fsBtn">Fullscreen</button><button class="ghost" id="newGame">New game</button><button class="ghost" id="menuBtn">&#8962; Home</button></div></div>
   <div id="tags"></div>
   <div class="status" id="status"></div>
   <div class="claim" id="claim" hidden><div class="ctable" id="ctable"></div><div class="cwho" id="cwho"></div><div class="cwhat" id="cwhat"></div></div>
@@ -294,7 +294,7 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
   <li><b>Call Liar:</b> the Liar button, <kbd>L</kbd>, or right-click.</li>
   <li><b>Your cards</b> rest low so you can see the table. They come up on your turn. To look at them any time, hold <kbd>C</kbd> or move the mouse to the bottom edge; on a phone, tap the bottom edge.</li>
   <li><b>The trigger:</b> hold the trigger button or <kbd>Space</kbd>.</li>
-  <li><kbd>M</kbd> mutes.</li></ul>
+  <li><kbd>M</kbd> mutes. <kbd>F</kbd> switches fullscreen on and off.</li></ul>
   <h3>Game modes</h3>
   <ul><li><b>Liar's Deck:</b> the classic rules above.</li>
   <li><b>Kraken's Deck:</b> one Joker is swapped for the <b>Kraken</b>. If a Liar call turns it up, everyone except the player who threw it lifts their revolver.</li>
@@ -309,7 +309,6 @@ kbd{background:#2a1d13;border:1px solid var(--line);border-radius:5px;padding:0 
 
 <div class="ov" id="snd" hidden><div class="box snd">
   <h2>Sound</h2>
-  <label>Music<input type="range" id="v-music" min="0" max="100"></label>
   <label>Effects and voices<input type="range" id="v-sfx" min="0" max="100"></label>
   <label>Tavern ambience<input type="range" id="v-amb" min="0" max="100"></label>
   <label class="chk"><input type="checkbox" id="v-mute"> Mute everything <kbd>M</kbd></label>

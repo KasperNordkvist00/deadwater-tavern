@@ -99,7 +99,7 @@ function hostStart(){
   const cleanCos=c=>c&&typeof c==='object'?{c:String(c.c||'').slice(0,7),h:String(c.h||'').slice(0,12),g:String(c.g||'').slice(0,14),b:String(c.b||'').slice(0,12)}:null;
   others.forEach(p=>seats.push({kind:'remote',name:cleanText(p.presence.nick)||'Sailor',sp:validSp(p.presence.sp),pid:cleanPid(p.presence.pid),pk:String(p.presence.pk||''),cos:cleanCos(p.presence.cos)}));
   if(bots||seats.length<2){const used=new Set(seats.map(s=>s.sp)),pool=ROSTER.filter(r=>!used.has(r.id)).sort(()=>Math.random()-.5);
-    while(seats.length<4){const r=pool.shift()||ROSTER[rnd(6)];seats.push({kind:'ai',name:r.name,sp:r.id})}}
+    while(seats.length<4){const r=pool.shift()||ROSTER[rnd(ROSTER.length)];seats.push({kind:'ai',name:r.name,sp:r.id})}}
   enterGame();engRun(seats,{online:true,stake,mode:gameMode});
 }
 function startSolo(){
@@ -116,7 +116,7 @@ function enterGame(){
   keepAwake(true);
   if(preview){scene.remove(preview.root);preview=null}
   if(mode==='select'){CAM.from={p:cam.position.clone(),q:cam.quaternion.clone()};CAM.blend=0;tween(1600,k=>CAM.blend=k)}
-  mode='seat';$('select').hidden=true;$('hud').hidden=false;$('ov').hidden=true;musicDuck(true);
+  mode='seat';$('select').hidden=true;$('hud').hidden=false;$('ov').hidden=true;
 }
 function backToSelect(){
   if(!NET.table)keepAwake(false);
@@ -124,7 +124,7 @@ function backToSelect(){
   Q=[];mode='select';$('ov').hidden=true;$('hud').hidden=true;$('select').hidden=false;$('hud').classList.remove('spect');
   for(let i=0;i<4;i++){if(C[i]){scene.remove(C[i].root);C[i]=null}GUN[i].visible=true}
   DECOR.rotation.y=0;clearPile();diceClear();tableCard.visible=false;deck.visible=false;hand.forEach(m=>handG.remove(m));hand=[];if(paws)paws.L.visible=paws.R.visible=false;
-  stopBeats();hideTrigger();setTension(false);grade.uniforms.fade.value=0;S={pile:[]};P=[null,null,null,null];musicDuck(false);
+  stopBeats();hideTrigger();setTension(false);grade.uniforms.fade.value=0;S={pile:[]};P=[null,null,null,null];
   panel(NET.table?'lobby':'pickCard');showPick(pick);renderLobby();
 }
 function onHostGone(){if(mode==='select'&&$('lobby').hidden)return;
@@ -448,7 +448,15 @@ $('pfSave').onclick=()=>{audio();const n=cleanText($('pfName').value,16);if(n.le
 $('pfLoadBtn').onclick=()=>{audio();cloudLoad()};
 $('pfLoad').addEventListener('keydown',e=>{if(e.key==='Enter')cloudLoad()});
 $('mute').onclick=()=>{audio();$('snd').hidden=!$('snd').hidden};
-for(const k of['music','sfx','amb']){const el=$('v-'+k);el.value=Math.round(AUD.levels[k]*100);el.oninput=()=>{audio();setLevel(k,el.value/100)}}
+// fullscreen: the buttons (and the F key) switch it on and off; browsers without it (iPhone Safari) hide the buttons
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function toggleFullscreen(){const d=document.documentElement;
+  if(fsEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+  else{const r=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}}
+function fsLabel(){document.querySelectorAll('.fsBtn').forEach(b=>{b.textContent=fsEl()?'Exit fullscreen':'Fullscreen';b.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled)})}
+document.querySelectorAll('.fsBtn').forEach(b=>b.onclick=()=>{audio();toggleFullscreen()});
+document.addEventListener('fullscreenchange',fsLabel);document.addEventListener('webkitfullscreenchange',fsLabel);fsLabel();
+for(const k of['sfx','amb']){const el=$('v-'+k);el.value=Math.round(AUD.levels[k]*100);el.oninput=()=>{audio();setLevel(k,el.value/100)}}
 $('v-mute').checked=AUD.muted;$('v-mute').onchange=()=>{audio();setMuted($('v-mute').checked)};
 $('sndClose').onclick=()=>{$('snd').hidden=true};
 $('helpBtn').onclick=()=>{$('help').hidden=false};
@@ -467,6 +475,7 @@ function emote(k){
 $('emotes').remove();
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
+  if(k==='f'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){toggleFullscreen();return}
   if(k===' '&&trig.on){e.preventDefault();if(!trig.t0&&!e.repeat)trig.t0=performance.now();return}
   if(mode==='select'){if(!$('pickCard').hidden&&!$('select').hidden){if(k==='arrowleft'||k==='a')showPick(pick-1);if(k==='arrowright'||k==='d')showPick(pick+1);if(k==='enter'){e.preventDefault();audio();startSolo()}}return}
   if(k==='c'){peekKey=true;return}
@@ -521,7 +530,9 @@ function tagsUpdate(now){
 /* ---------- camera and hand ---------- */
 const tmpO=new THREE.Object3D(),tv=new THREE.Vector3(),tv2=new THREE.Vector3();
 // in Liar's Dice you lean in over the table, so the dice in front of you are easy to see
-function seatBase(){const a=cam.aspect<1?new THREE.Vector3(0,1.4,SR+.33):new THREE.Vector3(0,1.3,SR+.19),b=cam.aspect<1?new THREE.Vector3(0,1.5,SR-.05):new THREE.Vector3(0,1.42,SR-.13);return a.lerp(b,CAM.lean||0)}
+// the eye sits high enough to see the other players whole across the table, not just their heads
+function seatBase(){const a=cam.aspect<1?new THREE.Vector3(0,1.58,SR+.36):new THREE.Vector3(0,1.56,SR+.42),b=cam.aspect<1?new THREE.Vector3(0,1.6,SR-.05):new THREE.Vector3(0,1.55,SR-.1);return a.lerp(b,CAM.lean||0)}
+const LOOK_Y=1.02;// the height the seat view aims at in the middle of the table
 function handGeom(){const d=.46,vh=2*d*Math.tan(cam.fov*Math.PI/360),vw=vh*cam.aspect;return{d,vh,vw}}
 // your cards fan out from a pivot in your left paw, like a real one-handed fan
 // the fan rests low at the bottom edge so the table stays visible, and comes up on your turn,
@@ -533,7 +544,7 @@ function handSlot(k,n){const p=handPivot(),o=k-(n-1)/2,th=o*(n>3?.25:.29),R=.105
   const v=new THREE.Vector3(p.x+Math.sin(th)*R,p.y+Math.cos(th)*R,p.z+k*.0015);v.rz=-th;v.th=th;return v}
 const deadzone=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.14)/.36;
 function cameraUpdate(t,dt,now){
-  if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.18,SR-1.27);cam.lookAt(0,1.0,SR);return}
+  if(mode==='select'){cam.position.set(Math.sin(t*.3)*.06,1.42,SR-1.75);cam.lookAt(0,.92,SR);return}
   if(mode==='spectate'){CAM.orbit+=dt*.07;const r=2.7;tmpO.position.set(Math.sin(CAM.orbit)*r,2.25,Math.cos(CAM.orbit)*r);tmpO.lookAt(0,.9,0);
     const k=1-Math.exp(-dt*3);cam.position.lerp(tmpO.position,k);cam.quaternion.slerp(tmpO.quaternion,k);return}
   CAM.lean=(CAM.lean||0)+(((S.mode==='dice'&&!S.counting)?1:S.mode==='dice'?.6:0)-(CAM.lean||0))*(1-Math.exp(-dt*2.5));
@@ -552,7 +563,7 @@ function cameraUpdate(t,dt,now){
     const ka=1-Math.exp(-dt*2.2);CAM.yawT+=(fy-CAM.yawT)*ka;CAM.pitchT+=(0-CAM.pitchT)*ka;
   }
   const kc=1-Math.exp(-dt*5);CAM.yaw+=(CAM.yawT-CAM.yaw)*kc;CAM.pitch+=(CAM.pitchT-CAM.pitch)*kc;CAM.roll+=(CAM.rollT-CAM.roll)*kc*.7;
-  const p0=Math.atan2(.85-base.y,base.z);
+  const p0=Math.atan2(LOOK_Y-base.y,base.z);
   tmpO.position.copy(base);tmpO.position.y+=Math.sin(t*.9)*.003;tmpO.rotation.set(p0-CAM.pitch,CAM.yaw,CAM.roll,'YXZ');
   if(shake>.0005){tmpO.position.x+=(Math.random()-.5)*shake;tmpO.position.y+=(Math.random()-.5)*shake;shake*=.9}
   if(CAM.blend<1&&CAM.from){const k=ease(CAM.blend);cam.position.lerpVectors(CAM.from.p,tmpO.position,k);cam.quaternion.copy(CAM.from.q).slerp(tmpO.quaternion,k)}
