@@ -1,23 +1,9 @@
-// characters.js: the animal cast, sculpted from smooth signed-distance shapes (see sculpt.js).
-// Heads, bodies and hands are smooth meshes with painted colours; arms follow the hands with two-bone IK,
-// so paws really hold the cards, reach to throw and raise the revolver.
+// characters.js: the cast list, poses, moods and the shop hats. Every character is a 3D model rigged in rigged.js.
+// The sculpted-character code below (heads, bodies, sculpted paws) stays for the first-person paws and as a
+// fallback; it is no longer used for anyone at the table.
 const ROSTER=[
-  {id:'crow',shirt:'#cfc6b0',name:'Rook',kind:'Crow',fur:'#1d2027',coat:'#2b3a55',accent:'#d9a441',hat:'tricorn',
-   trait:{sus:.10,bluff:.25},tell:'look',blurb:'Cold and careful. Calls late, rarely wrong.'},
-  {id:'toad',shirt:'#e3d9bd',name:'Mags',kind:'Toad',female:true,fur:'#5f8e2d',coat:'#8e2a22',accent:'#e0b23c',hat:'neckerchief',
-   trait:{sus:.0,bluff:.55},tell:'blink',blurb:'Bluffs like breathing. Hates being called.'},
-  {id:'walrus',shirt:'#a8987a',name:'Old Finn',kind:'Walrus',fur:'#7a5236',coat:'#2f5d4c',accent:'#c9b37a',hat:'beanie',
-   trait:{sus:.18,bluff:.15},tell:'shake',blurb:'Forty years at sea. Trusts nobody.'},
-  {id:'raccoon',shirt:'#33333a',name:'Slick',kind:'Raccoon',fur:'#7a7a82',coat:'#4a2f1c',accent:'#b0b0b0',hat:'flatcap',
-   trait:{sus:.08,bluff:.42},tell:'look',blurb:'Smooth talker with quick paws.'},
-  {id:'otter',shirt:'#e8e2d2',name:'Pebble',kind:'Otter',fur:'#6b4426',coat:'#d9a21e',accent:'#2b2b2b',hat:'souwester',
-   trait:{sus:.12,bluff:.3},tell:'blink',blurb:'Cheerful, chatty, dangerously lucky.'},
-  {id:'cat',shirt:'#ece4d2',name:'Vesper',kind:'Cat',female:true,fur:'#9c9aa3',coat:'#5a1f2a',accent:'#d9a441',hat:'none',
-   trait:{sus:.14,bluff:.35},tell:'look',blurb:'Sharp-eyed card sharp. Never blinks first.'},
   {id:'bunny',model:1,shirt:'#a3141c',name:'Ruby',kind:'Rabbit',female:true,fur:'#efd3bd',coat:'#a3141c',accent:'#d9a441',hat:'none',
    trait:{sus:.1,bluff:.45},tell:'look',blurb:'Glamorous, patient, never shows her hand.'},
-  {id:'goat',shirt:'#d4c6a6',name:'Bram',kind:'Goat',fur:'#d9cdb4',coat:'#4b2c5e',accent:'#d9a441',hat:'none',
-   trait:{sus:.15,bluff:.2},tell:'shake',blurb:'Stubborn. Will call you out of spite.'},
   {id:'witch',model:1,ownHat:1,shirt:'#9e1b1b',name:'Scarlet',kind:'Witch',female:true,fur:'#f0cdb6',coat:'#9e1b1b',accent:'#d9a441',hat:'none',
    trait:{sus:.12,bluff:.4},tell:'look',blurb:'Reads palms, reads faces, reads you.'},
   {id:'chick',model:1,shirt:'#2c3e5c',name:'Cluck',kind:'Chicken',fur:'#e6d9a8',coat:'#2c3e5c',accent:'#c9973a',hat:'none',

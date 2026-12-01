@@ -1,5 +1,5 @@
-// audio.js: everything you hear. An original tavern waltz, room ambience, sound effects and gibberish voices, all synthesized live.
-const AUD={ctx:null,levels:{music:.22,sfx:.85,amb:.45},duck:1,muted:false,tension:0};
+// audio.js: everything you hear. Room ambience, sound effects and gibberish voices, all synthesized live (no music).
+const AUD={ctx:null,levels:{sfx:.85,amb:.45},muted:false,tension:0};
 try{const s=JSON.parse(localStorage.getItem('dt-audio2')||'null');if(s){Object.assign(AUD.levels,s.levels||{});AUD.muted=!!s.muted}}catch(e){}
 function saveAudio(){try{localStorage.setItem('dt-audio2',JSON.stringify({levels:AUD.levels,muted:AUD.muted}))}catch(e){}}
 let ac=null;
@@ -13,81 +13,20 @@ function initAudio(){
   for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)*(i<ac.sampleRate*.01?i/(ac.sampleRate*.01):1)}
   AUD.rev=ac.createConvolver();AUD.rev.buffer=ir;const rg=ac.createGain();rg.gain.value=.5;AUD.rev.connect(rg).connect(AUD.master);
   const bus=(lv,send)=>{const g=ac.createGain();g.gain.value=lv;g.connect(AUD.master);if(send){const s=ac.createGain();s.gain.value=send;g.connect(s).connect(AUD.rev)}return g};
-  AUD.musicOut=bus(AUD.levels.music*AUD.duck,.45);
-  AUD.mfilt=ac.createBiquadFilter();AUD.mfilt.type='lowpass';AUD.mfilt.frequency.value=5200;AUD.music=ac.createGain();AUD.music.connect(AUD.mfilt).connect(AUD.musicOut);
   AUD.sfx=bus(AUD.levels.sfx,.28);AUD.amb=bus(AUD.levels.amb,.2);
   // shared noise buffer
   const nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;AUD.noise=nb;
   let l=0;const bb=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),bd=bb.getChannelData(0);for(let i=0;i<bd.length;i++){l=(l+.02*(Math.random()*2-1))/1.02;bd[i]=l*3.5}AUD.brown=bb;
-  startMusic();startAmbience();
+  startAmbience();
 }
-function setLevel(k,v){AUD.levels[k]=v;saveAudio();if(!ac)return;const n={music:AUD.musicOut,sfx:AUD.sfx,amb:AUD.amb}[k];n.gain.setTargetAtTime(k==='music'?v*AUD.duck:v,ac.currentTime,.05)}
-// during a match the music sits far back; the menu gets it at full level
-function musicDuck(on){AUD.duck=on?.35:1;if(ac)AUD.musicOut.gain.setTargetAtTime(AUD.levels.music*AUD.duck,ac.currentTime,.8)}
+function setLevel(k,v){AUD.levels[k]=v;saveAudio();if(!ac)return;const n={sfx:AUD.sfx,amb:AUD.amb}[k];if(n)n.gain.setTargetAtTime(v,ac.currentTime,.05)}
 function setMuted(m){AUD.muted=m;saveAudio();if(ac)AUD.master.gain.setTargetAtTime(m?0:1,ac.currentTime,.05)}
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 function env(g,t,a,peak,d,sus,rel,end){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(peak*sus,t+a,d);g.gain.setTargetAtTime(0,end,rel)}
 function nsrc(t,dur,buf){const s=ac.createBufferSource();s.buffer=buf||AUD.noise;s.start(t,Math.random()*1.5,dur+.1);return s}
 
-/* ---------- instruments ---------- */
-function accordion(t,midi,dur,vol,out){
-  const g=ac.createGain(),f=ac.createBiquadFilter(),trem=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();
-  f.type='lowpass';f.frequency.value=1900+midi*8;f.Q.value=.8;lfo.frequency.value=5.4;lg.gain.value=.13;lfo.connect(lg).connect(trem.gain);
-  f.connect(trem).connect(g).connect(out||AUD.music);env(g,t,.035,vol,.25,.8,.06,t+dur);
-  for(const[type,det,mul,lv]of[['sawtooth',-7,1,.42],['sawtooth',6,1,.42],['square',0,.5,.2],['triangle',3,2,.12]]){
-    const o=ac.createOscillator(),og=ac.createGain();o.type=type;o.frequency.value=mtof(midi)*mul;o.detune.value=det;og.gain.value=lv;o.connect(og).connect(f);o.start(t);o.stop(t+dur+.4)}
-  lfo.start(t);lfo.stop(t+dur+.4);
-}
-function fiddle(t,midi,dur,vol){
-  const g=ac.createGain(),f=ac.createBiquadFilter(),f2=ac.createBiquadFilter(),o=ac.createOscillator(),vib=ac.createOscillator(),vg=ac.createGain();
-  o.type='sawtooth';o.frequency.value=mtof(midi);vib.frequency.value=5.8;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(mtof(midi)*.012,t+.25);vib.connect(vg).connect(o.frequency);
-  f.type='bandpass';f.frequency.value=1500;f.Q.value=.9;f2.type='lowpass';f2.frequency.value=3800;o.connect(f).connect(f2).connect(g).connect(AUD.music);
-  env(g,t,.09,vol,.4,.85,.1,t+dur);o.start(t);vib.start(t);o.stop(t+dur+.5);vib.stop(t+dur+.5);
-}
-function bass(t,midi,dur,vol){
-  const g=ac.createGain(),o=ac.createOscillator(),o2=ac.createOscillator(),f=ac.createBiquadFilter();o.type='triangle';o2.type='sine';o.frequency.value=o2.frequency.value=mtof(midi);
-  f.type='lowpass';f.frequency.value=700;o.connect(f);o2.connect(f);f.connect(g).connect(AUD.music);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.start(t);o2.start(t);o.stop(t+dur);o2.stop(t+dur);
-}
-function kick(t,vol){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(AUD.music);o.start(t);o.stop(t+.32)}
-function brush(t,vol,dur){const s=nsrc(t,dur||.09),f=ac.createBiquadFilter(),g=ac.createGain();f.type='highpass';f.frequency.value=4500;
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+(dur||.09));s.connect(f).connect(g).connect(AUD.music)}
-
-/* ---------- the tune: "Deadwater Waltz", D minor, 3/4 ---------- */
-const CHORDS={Dm:[38,[50,53,57]],Gm:[43,[55,58,62]],A7:[45,[52,55,57,61]],F:[41,[53,57,60]],C:[36,[48,52,55]],Bb:[46,[50,53,58]]};
-const PROG=['Dm','Dm','Gm','Dm','A7','A7','Dm','Dm','F','C','Gm','Dm','Bb','A7','Dm','Dm'];
-const MEL=[[[0,1,69],[1,1,74],[2,1,72]],[[0,2,69],[2,1,65]],[[0,1,67],[1,1,70],[2,1,74]],[[0,2,72],[2,1,69]],
-  [[0,1,73],[1,1,76],[2,1,73]],[[0,2,69],[2,1,67]],[[0,1,65],[1,1,64],[2,1,62]],[[0,3,62]],
-  [[0,1,72],[1,1,77],[2,1,76]],[[0,2,76],[2,1,72]],[[0,1,70],[1,1,74],[2,1,72]],[[0,2,69],[2,1,65]],
-  [[0,1,74],[1,1,72],[2,1,70]],[[0,1,69],[1,1,67],[2,1,64]],[[0,1.5,65],[1.5,.5,64],[2,1,61]],[[0,3,62]]];
-const BEAT=60/104;
-function startMusic(){
-  let step=0,next=ac.currentTime+.4;
-  AUD.drone=null;
-  setInterval(()=>{
-    if(!ac)return;
-    while(next<ac.currentTime+.2){
-      const bar=Math.floor(step/3)%16,beat=step%3,loop=Math.floor(step/48),ch=CHORDS[PROG[bar]],tense=AUD.tension>.5;
-      const sw=beat===1?.04:0,t=next+sw;
-      if(!tense){
-        if(beat===0){bass(t,ch[0],BEAT*.95,.32);kick(t,.18)}
-        else{ch[1].forEach(n=>accordion(t,n,BEAT*.42,.045));brush(t,.05)}
-        const lead=loop%2===0?null:(loop%4===1?'acc':'fiddle');
-        if(lead)MEL[bar].forEach(([b,d,n])=>{if(b>=beat&&b<beat+1){const tt=next+(b-beat)*BEAT;lead==='acc'?accordion(tt,n,d*BEAT*.92,.075):fiddle(tt,n+(loop%4===1?0:12)-12+12,d*BEAT*.95,.06)}});
-      }else if(beat===0&&bar%2===0){bass(t,38,BEAT*2.8,.22)}
-      next+=BEAT;step++;
-    }
-  },40);
-}
-function setTension(on){
-  AUD.tension=on?1:0;if(!ac)return;const t=ac.currentTime;
-  AUD.mfilt.frequency.setTargetAtTime(on?420:5200,t,.25);
-  if(false&&on&&!AUD.drone){const g=ac.createGain();g.gain.value=0;g.connect(AUD.music);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=260;f.connect(g);
-    const os=[38,45,50.05].map(m=>{const o=ac.createOscillator();o.type='sine';o.frequency.value=mtof(m);o.connect(f);o.start();return o});
-    g.gain.setTargetAtTime(.12,t,.6);AUD.drone={g,os}}
-  if(!on&&AUD.drone){const d=AUD.drone;AUD.drone=null;d.g.gain.setTargetAtTime(0,t,.4);setTimeout(()=>d.os.forEach(o=>o.stop()),2500)}
-}
+// the table goes tense when the revolver comes up (used to darken the music; kept for the game to call)
+function setTension(on){AUD.tension=on?1:0}
 
 /* ---------- ambience: rain, crowd, waves, glasses, creaks, thunder ---------- */
 function loopNoise(buf,filt,freq,q,vol){const s=ac.createBufferSource();s.buffer=buf;s.loop=true;const f=ac.createBiquadFilter();f.type=filt;f.frequency.value=freq;f.Q.value=q||.7;
